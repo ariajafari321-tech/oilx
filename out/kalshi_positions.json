@@ -1,0 +1,61 @@
+{
+ "ts": "2027-01-02T13:28:04+00:00",
+ "positions": [
+  {
+   "ticker": "KXWTI-27JAN0518-T82.99",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0518-T83.49",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T77.99",
+   "position": -2
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T78.49",
+   "position": -2
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T78.99",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T79.49",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T79.99",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T80.49",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T80.99",
+   "position": -10
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T81.49",
+   "position": -2
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T81.99",
+   "position": -1
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T82.49",
+   "position": -5
+  },
+  {
+   "ticker": "KXWTI-27JAN0418-T82.99",
+   "position": -10
+  },
+  {
+   "ticker": "KXHIGHNY-27JAN01-B44.5",
+   "position": -1
+  }
+ ]
+}

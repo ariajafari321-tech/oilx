@@ -1,0 +1,85 @@
+{
+ "ok": true,
+ "schema_suspect": false,
+ "series": {
+  "KXWTI": {
+   "markets": 100,
+   "two_sided": 53,
+   "with_oi": 74,
+   "suspect_schema": false
+  },
+  "KXWTIW": {
+   "markets": 27,
+   "two_sided": 5,
+   "with_oi": 6,
+   "suspect_schema": false
+  },
+  "KXWTIMONTHLY": {
+   "markets": 0,
+   "two_sided": 0,
+   "with_oi": 0,
+   "suspect_schema": false
+  },
+  "KXBRENTW": {
+   "markets": 20,
+   "two_sided": 11,
+   "with_oi": 11,
+   "suspect_schema": false
+  },
+  "KXBRENTMON": {
+   "markets": 30,
+   "two_sided": 28,
+   "with_oi": 15,
+   "suspect_schema": false
+  }
+ },
+ "fwd": {
+  "WTI": 89.06142857142856,
+  "BRENT": 90.33000183105469
+ },
+ "sigma": 0.44849998474121094,
+ "sources": {
+  "sigma": "OVX live",
+  "WTI": "the market's own prices",
+  "BRENT": "BZ=F live"
+ },
+ "fwd_check": {
+  "WTI": {
+   "quote": 80.87,
+   "implied": 89.06,
+   "gap": -8.19,
+   "gap_pct": 9.2,
+   "limit_pct": 3.0
+  }
+ },
+ "signals": {
+  "main": 4,
+  "probe": 0,
+  "flagged": 40
+ },
+ "maker": {
+  "staged": 2,
+  "rejects": {
+   "window": 0,
+   "stale_strip": 127,
+   "low_oi": 30,
+   "unparsable": 0,
+   "wing": 12,
+   "price_bounds": 0,
+   "inventory": 0
+  },
+  "shadow_fills": 0,
+  "fits": {},
+  "blackout": null,
+  "inventory": {
+   "WTI": -92.0
+  },
+  "sides": {
+   "bullish": 0,
+   "bearish": 2,
+   "neutral": 0
+  }
+ },
+ "ts": "2027-01-02T13:28:03+00:00",
+ "network_errors": []
+}
