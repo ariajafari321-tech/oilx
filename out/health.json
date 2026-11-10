@@ -1,0 +1,81 @@
+{
+ "ok": true,
+ "schema_suspect": false,
+ "series": {
+  "KXWTI": {
+   "markets": 60,
+   "two_sided": 41,
+   "with_oi": 23,
+   "suspect_schema": false
+  },
+  "KXWTIW": {
+   "markets": 27,
+   "two_sided": 16,
+   "with_oi": 11,
+   "suspect_schema": false
+  },
+  "KXWTIMONTHLY": {
+   "markets": 0,
+   "two_sided": 0,
+   "with_oi": 0,
+   "suspect_schema": false
+  },
+  "KXBRENTW": {
+   "markets": 20,
+   "two_sided": 13,
+   "with_oi": 9,
+   "suspect_schema": false
+  },
+  "KXBRENTMON": {
+   "markets": 20,
+   "two_sided": 20,
+   "with_oi": 17,
+   "suspect_schema": false
+  }
+ },
+ "fwd": {
+  "WTI": 83.1490909090909,
+  "BRENT": 89.2976923076923
+ },
+ "sigma": 0.41450000762939454,
+ "sources": {
+  "sigma": "OVX live",
+  "WTI": "the market's own prices",
+  "BRENT": "the market's own prices"
+ },
+ "fwd_check": {
+  "WTI": {
+   "quote": 83.15,
+   "implied": 83.15,
+   "gap": 0.0,
+   "gap_pct": 0.0,
+   "limit_pct": 3.0
+  },
+  "BRENT": {
+   "quote": 91.63,
+   "implied": 89.3,
+   "gap": 2.33,
+   "gap_pct": 2.61,
+   "limit_pct": 3.0
+  }
+ },
+ "signals": {
+  "main": 1,
+  "probe": 1,
+  "flagged": 5
+ },
+ "maker": {
+  "staged": 6,
+  "rejects": {
+   "window": 0,
+   "stale_strip": 0,
+   "low_oi": 97,
+   "unparsable": 0,
+   "wing": 16,
+   "price_bounds": 0
+  },
+  "shadow_fills": 2
+ },
+ "ts": "2026-12-05T20:27:44+00:00",
+ "network_errors": []
+}
