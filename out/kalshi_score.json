@@ -1,0 +1,38 @@
+{
+ "ts": "2026-12-12T05:59:26+00:00",
+ "graded": 481,
+ "events": 26,
+ "pnl_per_contract": 0.0197,
+ "brier_model": 0.1413,
+ "brier_market": 0.1477,
+ "tiers": {
+  "flagged": {
+   "n": 265,
+   "events": 23,
+   "mean": 0.0622,
+   "sum": 16.49,
+   "wins": 111
+  },
+  "main": {
+   "n": 45,
+   "events": 10,
+   "mean": 0.108,
+   "sum": 4.86,
+   "wins": 17
+  },
+  "maker_v1": {
+   "n": 109,
+   "events": 22,
+   "mean": -0.0689,
+   "sum": -7.51,
+   "wins": 32
+  },
+  "probe": {
+   "n": 62,
+   "events": 10,
+   "mean": -0.0702,
+   "sum": -4.35,
+   "wins": 15
+  }
+ }
+}

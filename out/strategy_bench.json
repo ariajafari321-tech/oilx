@@ -1,0 +1,108 @@
+{
+ "asof": "2026-12-11",
+ "split": "2016-12-21",
+ "start": "2007-01-03",
+ "book_sharpe": 0.42,
+ "rows": [
+  {
+   "name": "mom",
+   "label": "Trend",
+   "blurb": "Follow the 3- and 12-month trend, harder when inventories agree.",
+   "status": "trading",
+   "sharpe": 0.22,
+   "first_half": 0.28,
+   "second_half": 0.16
+  },
+  {
+   "name": "crack",
+   "label": "Refining margin",
+   "blurb": "Long when refiners are paid well to buy crude.",
+   "status": "trading",
+   "sharpe": 0.51,
+   "first_half": 0.21,
+   "second_half": 0.75
+  },
+  {
+   "name": "inv_level",
+   "label": "Inventory level",
+   "blurb": "Long when stocks are below their seasonal norm.",
+   "status": "trading",
+   "sharpe": 0.01,
+   "first_half": 0.03,
+   "second_half": -0.01
+  },
+  {
+   "name": "inv_surprise",
+   "label": "Inventory surprise",
+   "blurb": "Trade the weekly report against the usual change.",
+   "status": "trading",
+   "sharpe": 0.16,
+   "first_half": 0.5,
+   "second_half": -0.11
+  },
+  {
+   "name": "cot",
+   "label": "Crowd positioning",
+   "blurb": "Lean against extreme speculator positioning.",
+   "status": "trading",
+   "sharpe": 0.24,
+   "first_half": 0.12,
+   "second_half": 0.36
+  },
+  {
+   "name": "carry",
+   "label": "Carry",
+   "blurb": "Long when the futures curve pays you to hold, short when it charges you.",
+   "status": "benched",
+   "sharpe": -0.34,
+   "first_half": -0.3,
+   "second_half": -0.38,
+   "book_with": 0.42,
+   "why": "lost money in both halves"
+  },
+  {
+   "name": "value",
+   "label": "Value",
+   "blurb": "Long when oil is cheap against its level five years ago, short when dear.",
+   "status": "benched",
+   "sharpe": -0.16,
+   "first_half": 0.04,
+   "second_half": -0.37,
+   "book_with": 0.4,
+   "why": "lost money in the second half"
+  },
+  {
+   "name": "trend_1_3_12",
+   "label": "Trend 1/3/12",
+   "blurb": "Follow the 1-, 3- and 12-month price trend, equally blended.",
+   "status": "benched",
+   "sharpe": 0.29,
+   "first_half": 0.38,
+   "second_half": 0.22,
+   "book_with": 0.39,
+   "why": "adds nothing: the book is no better with it"
+  },
+  {
+   "name": "ma_cross",
+   "label": "Golden cross",
+   "blurb": "Long while the 50-day average is above the 200-day, else short.",
+   "status": "benched",
+   "sharpe": 0.15,
+   "first_half": 0.26,
+   "second_half": 0.05,
+   "book_with": 0.34,
+   "why": "adds nothing: the book is no better with it"
+  },
+  {
+   "name": "donchian",
+   "label": "Turtle breakout",
+   "blurb": "Long on a new 55-day high, short on a new 55-day low.",
+   "status": "benched",
+   "sharpe": 0.27,
+   "first_half": 0.39,
+   "second_half": 0.15,
+   "book_with": 0.27,
+   "why": "adds nothing: the book is no better with it"
+  }
+ ]
+}
