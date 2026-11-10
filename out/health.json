@@ -1,0 +1,131 @@
+{
+ "ok": true,
+ "schema_suspect": false,
+ "series": {
+  "KXWTI": {
+   "markets": 60,
+   "two_sided": 38,
+   "with_oi": 17,
+   "suspect_schema": false
+  },
+  "KXWTIW": {
+   "markets": 27,
+   "two_sided": 14,
+   "with_oi": 2,
+   "suspect_schema": false
+  },
+  "KXWTIMONTHLY": {
+   "markets": 0,
+   "two_sided": 0,
+   "with_oi": 0,
+   "suspect_schema": false
+  },
+  "KXBRENTW": {
+   "markets": 20,
+   "two_sided": 9,
+   "with_oi": 4,
+   "suspect_schema": false
+  },
+  "KXBRENTMON": {
+   "markets": 20,
+   "two_sided": 14,
+   "with_oi": 20,
+   "suspect_schema": false
+  }
+ },
+ "fwd": {
+  "WTI": 80.9542857142857,
+  "BRENT": 87.94999999999999
+ },
+ "sigma": 0.37860000610351563,
+ "sources": {
+  "sigma": "OVX live",
+  "WTI": "the market's own prices",
+  "BRENT": "the market's own prices"
+ },
+ "fwd_check": {
+  "WTI": {
+   "quote": 81.25,
+   "implied": 80.95,
+   "gap": 0.3,
+   "gap_pct": 0.37,
+   "limit_pct": 3.0
+  },
+  "BRENT": {
+   "quote": 90.02,
+   "implied": 87.95,
+   "gap": 2.07,
+   "gap_pct": 2.35,
+   "limit_pct": 3.0
+  }
+ },
+ "signals": {
+  "main": 1,
+  "probe": 0,
+  "flagged": 2
+ },
+ "maker": {
+  "staged": 3,
+  "rejects": {
+   "window": 0,
+   "stale_strip": 0,
+   "low_oi": 104,
+   "unparsable": 0,
+   "wing": 17,
+   "price_bounds": 0,
+   "inventory": 0
+  },
+  "shadow_fills": 0,
+  "fits": {
+   "KXWTI 2026-12-22T23:30:00Z": {
+    "n": 13,
+    "rmse": 0.0023,
+    "kind": "thresholds",
+    "sigma": 0.2699,
+    "fwd": 80.95,
+    "t_hours": 78.8
+   },
+   "KXWTI 2026-12-21T23:30:00Z": {
+    "n": 9,
+    "rmse": 0.0021,
+    "kind": "thresholds",
+    "sigma": 0.2233,
+    "fwd": 80.96,
+    "t_hours": 54.8
+   },
+   "KXWTIW 2026-12-24T19:30:00Z": {
+    "n": 14,
+    "rmse": 0.0053,
+    "kind": "ranges",
+    "sigma": 0.3247,
+    "fwd": 81.0,
+    "t_hours": 122.8
+   },
+   "KXBRENTW 2026-12-24T22:00:00Z": {
+    "n": 5,
+    "rmse": 0.0029,
+    "kind": "thresholds",
+    "sigma": 0.3049,
+    "fwd": 87.94,
+    "t_hours": 125.3
+   },
+   "KXBRENTMON 2026-12-31T22:00:00Z": {
+    "n": 10,
+    "rmse": 0.0126,
+    "kind": "thresholds",
+    "sigma": 0.3017,
+    "fwd": 88.19,
+    "t_hours": 293.3
+   }
+  },
+  "blackout": null,
+  "inventory": {},
+  "sides": {
+   "bullish": 2,
+   "bearish": 1,
+   "neutral": 0
+  }
+ },
+ "ts": "2026-12-19T16:44:02+00:00",
+ "network_errors": []
+}

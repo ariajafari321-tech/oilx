@@ -1,0 +1,21 @@
+{"ts": "2026-12-18T05:41:32+00:00", "kind": "maker fill", "ticker": "KXWTI-26DEC1818-T81.49", "side": "no", "count": 5, "price": 0.74, "fee": 0.0, "fair": 0.787, "age_min": 17.4}
+{"ts": "2026-12-18T09:11:53+00:00", "kind": "maker fill", "ticker": "KXWTIW-26DEC1814-B81.50", "side": "yes", "count": 5, "price": 0.18, "fee": 0.0, "fair": 0.2182, "age_min": 18.8}
+{"ts": "2026-12-18T09:11:53+00:00", "kind": "maker fill", "ticker": "KXWTI-26DEC1818-T80.99", "side": "yes", "count": 5, "price": 0.24, "fee": 0.0, "fair": 0.2946, "age_min": 18.8}
+{"ts": "2026-12-18T09:11:53+00:00", "kind": "taker", "ticker": "KXWTIW-26DEC1814-B79.50", "side": "yes", "count": 5, "price": 0.23, "fee": 0.02, "fair": 0.3135, "age_min": null}
+{"ts": "2026-12-18T09:49:40+00:00", "kind": "maker fill", "ticker": "KXWTIW-26DEC1814-B80.50", "side": "no", "count": 5, "price": 0.68, "fee": 0.0, "fair": 0.731, "age_min": 18.9}
+{"ts": "2026-12-18T10:08:29+00:00", "kind": "maker fill", "ticker": "KXBRENTMON-26DEC3117-T83.99", "side": "no", "count": 5, "price": 0.26, "fee": 0.0, "fair": 0.281, "age_min": 18.8}
+{"ts": "2026-12-18T10:08:29+00:00", "kind": "maker fill", "ticker": "KXBRENTW-26DEC1817-T85.99", "side": "no", "count": 5, "price": 0.19, "fee": 0.0, "fair": 0.2515, "age_min": 18.8}
+{"ts": "2026-12-18T10:46:03+00:00", "kind": "maker fill", "ticker": "KXWTI-26DEC1818-T79.99", "side": "yes", "count": 5, "price": 0.55, "fee": 0.0, "fair": 0.6199, "age_min": 18.8}
+{"ts": "2026-12-18T10:46:03+00:00", "kind": "maker fill", "ticker": "KXBRENTW-26DEC1817-T87.99", "side": "yes", "count": 5, "price": 0.22, "fee": 0.0, "fair": 0.262, "age_min": 18.8}
+{"ts": "2026-12-18T17:14:45+00:00", "kind": "test buy", "ticker": "KXWTI-26DEC1818-T80.49", "side": "no", "count": 2, "price": 0.29, "fee": 0.02, "fair": 0.3534, "age_min": null}
+{"ts": "2026-12-18T19:27:04+00:00", "kind": "maker fill", "ticker": "KXBRENTMON-26DEC3117-T87.99", "side": "yes", "count": 5, "price": 0.5, "fee": 0.0, "fair": 0.518, "age_min": 19.0}
+{"ts": "2026-12-18T22:17:59+00:00", "kind": "settled", "ticker": "KXBRENTW-26DEC1817-T85.99", "side": "no", "count": 5, "price": 0.0, "fee": 0.0, "pnl": -0.95}
+{"ts": "2026-12-18T22:17:59+00:00", "kind": "settled", "ticker": "KXBRENTW-26DEC1817-T87.99", "side": "yes", "count": 5, "price": 1.0, "fee": 0.0, "pnl": 3.9}
+{"ts": "2026-12-18T23:57:04+00:00", "kind": "settled", "ticker": "KXWTI-26DEC1818-T81.49", "side": "no", "count": 5, "price": 1.0, "fee": 0.0, "pnl": 1.3}
+{"ts": "2026-12-18T23:57:04+00:00", "kind": "settled", "ticker": "KXWTI-26DEC1818-T80.99", "side": "yes", "count": 5, "price": 0.0, "fee": 0.0, "pnl": -1.2}
+{"ts": "2026-12-18T23:57:04+00:00", "kind": "settled", "ticker": "KXWTI-26DEC1818-T79.99", "side": "yes", "count": 5, "price": 1.0, "fee": 0.0, "pnl": 2.25}
+{"ts": "2026-12-18T23:57:04+00:00", "kind": "settled", "ticker": "KXWTI-26DEC1818-T80.49", "side": "no", "count": 2, "price": 0.0, "fee": 0.0, "pnl": -0.62}
+{"ts": "2026-12-19T02:09:01+00:00", "kind": "settled", "ticker": "KXWTIW-26DEC1814-B81.50", "side": "yes", "count": 5, "price": 0.0, "fee": 0.0, "pnl": -0.9}
+{"ts": "2026-12-19T02:09:01+00:00", "kind": "settled", "ticker": "KXWTIW-26DEC1814-B79.50", "side": "yes", "count": 5, "price": 0.0, "fee": 0.0, "pnl": -1.25}
+{"ts": "2026-12-19T02:09:01+00:00", "kind": "settled", "ticker": "KXWTIW-26DEC1814-B80.50", "side": "no", "count": 5, "price": 0.0, "fee": 0.0, "pnl": -3.4}
+{"ts": "2026-12-19T16:25:16+00:00", "kind": "test buy", "ticker": "KXWTI-26DEC2118-T81.99", "side": "yes", "count": 2, "price": 0.27, "fee": 0.02, "fair": 0.3305, "age_min": null}
