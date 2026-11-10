@@ -1,0 +1,29 @@
+{
+ "ts": "2026-12-26T17:08:11+00:00",
+ "orders": [
+  {
+   "order_id": "01a2b352-fc90-7f5d-8fa1-22fdbf971e08",
+   "ticker": "KXBRENTMON-26DEC3117-T85.99",
+   "side": "no",
+   "price": 0.22,
+   "fair": 0.2478,
+   "count": 5
+  },
+  {
+   "order_id": "01a2b352-fc90-7407-86a9-560f4f92a8d3",
+   "ticker": "KXBRENTMON-26DEC3117-T89.99",
+   "side": "yes",
+   "price": 0.26,
+   "fair": 0.2906,
+   "count": 5
+  },
+  {
+   "order_id": "01a2b353-0078-731a-ba86-7eea2fa812d6",
+   "ticker": "KXBRENTW-26DEC3117-T89.99",
+   "side": "yes",
+   "price": 0.25,
+   "fair": 0.278,
+   "count": 5
+  }
+ ]
+}
