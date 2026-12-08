@@ -13,30 +13,47 @@ trailing 5 years**, clipped at zero (a loser is floored at 10% weight, never sig
 first refit. The combined book therefore never uses information about which signal
 "would have" worked.
 
-## Results (net of costs, 2007-01 → 2026-10; incl. the 2026-10-22 GHR upgrades)
+## Results (net of costs, 2007-01 → 2026-12; roll-inclusive returns since 2026-12-08)
 
 | period | ann ret | ann vol | Sharpe | NW-t | max DD |
 |---|---|---|---|---|---|
-| full | +2.6% | 8.4% | **0.31 ± 0.23** | 1.45 | −15.4% |
-| 2007–2016 | +1.6% | 6.9% | 0.23 | 0.74 | −14.3% |
-| 2017–2021 | +8.1% | 12.0% | 0.67 | 1.66 | −10.7% |
-| 2022–now | −1.0% | 6.5% | **−0.15** | −0.32 | −15.4% |
+| full | +2.9% | 7.0% | **0.42 ± 0.22** | 1.87 | −20.7% |
+| 2007–2016 | +0.7% | 6.8% | **0.10** | 0.32 | −20.7% |
+| 2017–2021 | +5.1% | 6.9% | 0.74 | 1.61 | −10.4% |
+| 2022–now | +5.3% | 7.4% | 0.72 | 1.57 | −10.2% |
 
-Buy-and-hold WTI over the same window: Sharpe −0.09 (−7.4%/yr). Standalone (gross):
-mom 0.27, crack 0.22, inv_surprise 0.24, cot 0.23, inv_level **−0.11** (kept at floor
-weight; see [[Signals]]). The GHR upgrades (non-linear inventory, momentum-inventory
-conditioning — theory-prescribed, not fitted) moved every number slightly the right way:
-pre-upgrade full Sharpe 0.30, max DD −17.2%, 2022–now −0.19. Small and broad is what a
-real theory prior looks like; a big jump would have been a red flag.
+Holding rolled crude over the same window: Sharpe 0.00 (+0.2%/yr). Standalone (gross):
+crack 0.51, cot 0.24, mom 0.22, inv_surprise 0.15, inv_level **0.01** (kept at floor
+weight; see [[Signals]]).
+
+**What changed on 2026-12-08, and why the old table was wrong.** Until then the book
+traded the raw front-month continuation (Yahoo `CL=F`): Sharpe 0.31, max DD −15.4%,
+buy-and-hold −0.09. That series is not a return anyone can earn. It ignores the roll
+(a long holder pays the gap between contracts every month in contango), and on
+2020-04-20 it shows −306% because the expiring contract settled negative - the short
+book "made" 21% of NAV in a day. The instrument is now USO's total return minus T-bills
+(a fund that really holds and rolls), with the negative print masked. The Sharpe went
+UP, which was not the expected direction: the freak day added more variance than
+return, and 2022–now flips from −0.15 to +0.72 once the roll yield of a backwardated
+curve is counted. The drawdown got worse. Both are in the table.
+
+Stress: every signal delayed one extra full day → 0.35. Only the crack signal reads
+futures closes an hour after USO's close; lagging it alone a day → 0.42 (no peek).
 
 ## The luck yardstick
 A circular block bootstrap (500 draws, 10-day blocks) scrambles the instrument's returns
 against the *real* position series: same positions, same costs, no alignment. Null Sharpe:
-−0.02 ± 0.23. The realized 0.31 beats **~91%** of luck draws. In pmx language: the
-yardstick says *probably something, not proof* — a z of about 1.4, not 3.
+−0.06 ± 0.23. The realized 0.42 beats **~98%** of luck draws: a z of about 2, still not 3.
+
+## The strategy bench
+`oilx bench` grades every traded signal and five published long-horizon strategies
+standalone, in two halves of history. Promotion rule, fixed before looking: positive in
+both halves AND the combined book no worse with it. As of 2026-12: carry −0.30 / −0.38,
+value +0.04 / −0.36, trend 1/3/12 +0.38 / +0.23 (book 0.39 vs 0.42), 50/200 cross
++0.27 / +0.06, 55-day breakout +0.40 / +0.15. None promoted. See the build log.
 
 ## Both tails
-- **Inverted book:** −0.41 Sharpe. If the inverse of a strategy doesn't lose, the
+- **Inverted book:** −0.56 Sharpe. If the inverse of a strategy doesn't lose, the
   strategy was noise; this one loses properly.
 - **The bad stretch is reported:** 2022–now is negative. The honest reading: trend
   whipsawed in 2024–25, cot fought the one-way 2026 war rally ([[The 2026 Oil Shock]]),

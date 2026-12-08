@@ -149,7 +149,7 @@ class DemoClient:
     @staticmethod
     def order_body(ticker: str, side: str, count: int, limit_price: float, *,
                    post_only: bool = False, tif: str = "good_till_canceled",
-                   reduce_only: bool = False) -> dict:
+                   reduce_only: bool = False, expires_at: float | None = None) -> dict:
         """The V2 request for "buy `count` of `side` at `limit_price`" (side-native
         price, e.g. NO at 0.40). Pure function so the mapping is unit-tested."""
         if side not in ("yes", "no"):
@@ -165,15 +165,23 @@ class DemoClient:
             body["post_only"] = True
         if reduce_only:
             body["reduce_only"] = True
+        if expires_at:
+            # the exchange itself cancels the order at this time (unix seconds): a quote
+            # can never outlive the information it was priced on, even if this bot does
+            # not run again. Only valid on good-till-canceled orders.
+            if tif != "good_till_canceled":
+                raise ValueError("an expiring order must be good_till_canceled")
+            body["expiration_time"] = int(expires_at)
         return body
 
     def create_order(self, ticker: str, side: str, count: int, limit_price: float, *,
-                     post_only: bool = False, tif: str = "good_till_canceled") -> dict:
+                     post_only: bool = False, tif: str = "good_till_canceled",
+                     expires_at: float | None = None) -> dict:
         """Limit order, buy only, demo only. Returns the legacy-shaped
         {"order": {"status", "order_id", ...}} the callers and logs already use."""
         resp = self._req("POST", "/portfolio/events/orders",
                          self.order_body(ticker, side, count, limit_price,
-                                         post_only=post_only, tif=tif))
+                                         post_only=post_only, tif=tif, expires_at=expires_at))
         filled = float(resp.get("fill_count", 0) or 0)
         remaining = float(resp.get("remaining_count", 0) or 0)
         status = ("resting" if remaining > 0 else "executed" if filled > 0
@@ -236,6 +244,11 @@ def _trade_signals(scan_path: Path, secrets_dir: Path, *,
             if position_size(p) != 0}
     open_contracts = sum(abs(position_size(p)) for p in held.values())
     _append_balance(scan_path.parent, bal, open_contracts)
+    positions = [{"ticker": t, "position": position_size(p)} for t, p in held.items()]
+    # what is owned right now, for the next scan's inventory-aware quote selection
+    (scan_path.parent / "kalshi_positions.json").write_text(json.dumps({
+        "ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+        "positions": positions}, indent=1))
 
     lines = [f"demo balance ${bal:,.2f}; open contracts {open_contracts}"]
     # per-tier caps: probe is calibration spend, never conviction size
@@ -288,17 +301,26 @@ def _trade_signals(scan_path: Path, secrets_dir: Path, *,
             scan_path.parent, client, held=held, open_contracts=open_contracts,
             max_open_contracts=max_open_contracts,
             contracts_per_order=int(maker.get("contracts_per_order", 5)),
-            max_resting=int(maker.get("max_resting_orders", 6))))
+            max_resting=int(maker.get("max_resting_orders", 6)),
+            positions=positions, maker=maker))
     return "\n".join(lines)
 
 
 def refresh_maker_quotes(out_dir: Path, client: DemoClient, *, held: dict,
                          open_contracts: int, max_open_contracts: int,
-                         contracts_per_order: int, max_resting: int) -> str:
-    """Cancel every resting demo order, then post fresh passive bids from the scan's
-    kalshi_maker_quotes.json. Cancel-all-then-repost each cycle means no quote ever
-    rests on stale information for more than an hour. Resting orders count toward the
-    open-contract cap at full size, as if they all filled (the conservative reading)."""
+                         contracts_per_order: int, max_resting: int,
+                         positions: list[dict] | None = None, maker: dict | None = None) -> str:
+    """Cancel every resting demo order, then post fresh passive bids from the scan.
+    Resting orders count toward the open-contract cap at full size, as if they all
+    filled (the conservative reading).
+
+    Two protections against stale quotes (2026-12-08). Cancel-and-repost only helps if
+    the bot runs again, and the scheduler it runs on skipped most of its slots for a
+    month - day-old bids were filled as the market fell through them. So every quote now
+    also carries an expiry the exchange enforces (`quote_life_min`). And the scan's
+    candidates are re-picked here against LIVE positions (kalshi.select_quotes), so a
+    fill since the scan immediately counts against the inventory limit."""
+    maker = maker or {}
     lines = ["maker: refreshing resting quotes"]
     try:
         resting = client.resting_orders()
@@ -319,6 +341,21 @@ def refresh_maker_quotes(out_dir: Path, client: DemoClient, *, held: dict,
         _write_open_orders(out_dir, [])
         return "\n".join(lines)
     quotes = json.loads(quotes_path.read_text())
+    cand_path = out_dir / "kalshi_maker_candidates.json"
+    if maker.get("fit") and cand_path.exists() and positions is not None:
+        from . import kalshi
+        cands = json.loads(cand_path.read_text())
+        inv = kalshi.net_inventory(positions)
+        quotes = kalshi.select_quotes(
+            cands, inv, held=set(held), size=contracts_per_order, max_quotes=max_resting,
+            max_net=float(maker.get("max_net_contracts", 10)),
+            skew=float(maker.get("inventory_skew", 0.002)),
+            min_margin=float(maker.get("min_margin", 0.01)))
+        quotes_path.write_text(json.dumps(quotes, indent=1))   # what actually rests
+        if any(inv.values()):
+            lines.append("  inventory (net bullish contracts): "
+                         + ", ".join(f"{u} {q:+.0f}" for u, q in sorted(inv.items()) if q))
+    life = float(maker.get("quote_life_min", 0) or 0)
     posted, tracked = 0, []
     for q in quotes:
         if posted >= max_resting:
@@ -331,7 +368,8 @@ def refresh_maker_quotes(out_dir: Path, client: DemoClient, *, held: dict,
         try:
             t0 = time.time()
             resp = client.create_order(q["ticker"], q["side"], contracts_per_order, q["price"],
-                                       post_only=True)   # can only ever rest, never cross
+                                       post_only=True,   # can only ever rest, never cross
+                                       **({"expires_at": time.time() + life * 60} if life else {}))
             ms = round((time.time() - t0) * 1000)
             order = resp.get("order") or {}
             lines.append(f"  resting {q['side']} x{contracts_per_order} {q['ticker']} "
@@ -340,7 +378,7 @@ def refresh_maker_quotes(out_dir: Path, client: DemoClient, *, held: dict,
                                     "count": contracts_per_order, "price": q["price"],
                                     "edge": round(q["fair"] - q["price"], 4),
                                     "status": order.get("status", "resting"), "tier": "maker",
-                                    "ms": ms,
+                                    "ms": ms, "dir": q.get("dir"), "expires_min": life or None,
                                     "underlying": q.get("underlying", "WTI")})
             tracked.append({"order_id": order.get("order_id", ""), "ticker": q["ticker"],
                             "side": q["side"], "price": q["price"], "fair": q["fair"],

@@ -18,8 +18,8 @@ Energy Information Administration, on Wednesdays) and how speculators are positi
 1 of diesel). oilx turns those plus trend and inventory scarcity into five scores in
 [-1, +1], averages them with weights it could have known at the time, and sizes one
 long/short WTI position to a 10% volatility budget. Backtested 2007→2026 with costs:
-net Sharpe 0.30 ± 0.23 vs −0.09 for buy-and-hold, and the result beats ~90% of a
-scrambled-returns luck distribution. *Suggestive, not proven* — and the write-up says so.
+net Sharpe 0.42 ± 0.22 vs 0.00 for holding rolled crude, and the result beats ~98% of a
+scrambled-returns luck distribution (0.35 if every signal is delayed a full extra day). *Suggestive, not proven* — and the write-up says so.
 
 ## Reading order
 1. [[Thesis in Plain English]] — the elevator version

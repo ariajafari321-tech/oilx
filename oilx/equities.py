@@ -255,12 +255,11 @@ def pick(view: View, *, min_score: float = 0.10,
 
 def run(cfg, pnl, *, quotes_fn=None) -> dict:
     """Assemble the view from the live panel + news, rank, log one paper pick."""
-    from . import risk, signals
-    scores = signals.compute_all(pnl, cfg)
-    last = scores.dropna(how="all").iloc[-1]
-    crude_view = float(max(-1.0, min(1.0, last.mean())))
-    crack_view = float(last.get("crack", 0.0) or 0.0)
-    vol = float(risk.realized_vol(pnl["ret"], cfg.vol_lookback_days).iloc[-1])
+    from . import backtest as bt_mod
+    v = bt_mod.current_view(pnl, cfg)   # the weighted view the backtest trades
+    crude_view = float(max(-1.0, min(1.0, v["score"])))
+    crack_view = float(v["signals"].get("crack", 0.0) or 0.0)
+    vol = float(v["inst_vol"])
     kill = (cfg.out_dir / "KILL").exists()
 
     tilt, matches, headlines = 0.0, [], []

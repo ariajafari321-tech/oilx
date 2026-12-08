@@ -1,35 +1,29 @@
 /** @type {import('tailwindcss').Config} */
+// Colours are roles, not hues: every one resolves to a CSS variable defined twice in
+// src/index.css (night shift / day shift), so the whole page re-themes from one place.
+const v = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 export default {
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     extend: {
       colors: {
-        ink: { 950: "#09090b", 900: "#0c0c0f", 850: "#101014", 800: "#15151a", 700: "#1d1d23" },
-        line: { DEFAULT: "#27272a", soft: "#1c1c20" },
-        crude: { DEFAULT: "#c9a25e", bright: "#e0bd7c", dim: "#8a6f3f", wash: "rgba(201,162,94,0.08)" },
-        bull: { DEFAULT: "#4fae87", wash: "rgba(79,174,135,0.12)" },
-        bear: { DEFAULT: "#d2625a", wash: "rgba(210,98,90,0.12)" },
-        warn: { DEFAULT: "#e08a3c", wash: "rgba(224,138,60,0.12)" },
+        ground: v("ground"),     // the page
+        surface: v("surface"),   // the one raised band, menus, tooltips
+        sunk: v("sunk"),         // wells: the log, track backgrounds
+        line: v("line"),         // rules and borders
+        ink: v("ink"),           // primary text
+        muted: v("muted"),       // secondary text
+        faint: v("faint"),       // tertiary text, axis labels
+        data: v("data"),         // the bot's own ink: its lines, its quotes
+        attn: v("attn"),         // needs a look. Used for nothing else.
+        up: v("up"),             // gains, bullish
+        down: v("down"),         // losses, bearish
       },
       fontFamily: {
-        sans: ['"Geist Variable"', "Inter", "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
-        mono: ['"Geist Mono Variable"', "ui-monospace", "SFMono-Regular", "Consolas", "monospace"],
+        sans: ['"Archivo Variable"', "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
+        mono: ["ui-monospace", "SFMono-Regular", "Consolas", '"Liberation Mono"', "monospace"],
       },
-      keyframes: {
-        ping2: { "0%": { transform: "scale(1)", opacity: ".55" }, "80%,100%": { transform: "scale(2.6)", opacity: "0" } },
-        spinborder: { to: { transform: "rotate(360deg)" } },
-        rise: { from: { opacity: "0", transform: "translateY(6px)" }, to: { opacity: "1", transform: "translateY(0)" } },
-        caret: { "0%,49%": { opacity: "1" }, "50%,100%": { opacity: "0" } },
-        shimmer: { from: { backgroundPosition: "200% 0" }, to: { backgroundPosition: "-200% 0" } },
-      },
-      animation: {
-        ping2: "ping2 2.2s cubic-bezier(0,0,.2,1) infinite",
-        spinborder: "spinborder 5s linear infinite",
-        rise: "rise .5s cubic-bezier(.22,1,.36,1) both",
-        caret: "caret 1s steps(1) infinite",
-        shimmer: "shimmer 2.4s linear infinite",
-      },
-      transitionTimingFunction: { spring: "cubic-bezier(.22,1,.36,1)" },
+      maxWidth: { page: "1240px" },
     },
   },
   plugins: [],

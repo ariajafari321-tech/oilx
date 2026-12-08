@@ -93,13 +93,18 @@ Kalshi's mid). `kalshi-demo` executes clean signals on the demo exchange only -
 structurally: the order client refuses any non-demo URL. Details: `notes/Kalshi Oil
 Markets.md`.
 
-## Honest results (2007 → Oct 2026, net of 2bp/turnover + 0.5bp/day)
+## Honest results (2007 → Dec 2026, net of 2bp/turnover + 0.5bp/day)
 
-Net Sharpe **0.30 ± 0.23** at 8.4% realized vol (10% target), max drawdown −17%, versus
-buy-and-hold WTI at −0.09 over the same window. The scrambled-returns bootstrap puts the
-result above ~90% of luck draws — *suggestive, not proven*. The inverted book loses
-(−0.41). 2022–now is slightly negative; that is reported, not tuned away. A backtest that
-finds huge free money is a bug report until proven otherwise (see pmx build log).
+Net Sharpe **0.42 ± 0.22** at 7.0% realized vol (10% target), max drawdown −21%, versus
+0.00 for simply holding rolled crude over the same window. The scrambled-returns
+bootstrap puts the result above ~98% of luck draws; delaying every signal a full extra
+day gives 0.35. The inverted book loses (−0.56). 2007–2016 is the weak stretch (0.10);
+that is reported, not tuned away. Returns are those of a fund that holds and rolls the
+futures (USO minus T-bills), so roll cost is in the number - the first version traded the
+raw front-month price, which nobody can earn. `oilx bench` grades five well-known
+strategies (carry, value, three trend rules) against the same returns; none earned a
+place, and the table says why. A backtest that finds huge free money is a bug report
+until proven otherwise (see pmx build log).
 
 ## Layout
 

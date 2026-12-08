@@ -33,6 +33,8 @@ def build(cfg: Config) -> pd.DataFrame:
     cl = raw["cl_front_daily.csv"].rename(columns={"cl_close": "cl"})
     rb = raw["rbob_front_daily.csv"].rename(columns={"rbob_close_usd_gal": "rb"})
     ho = raw["heatoil_front_daily.csv"].rename(columns={"ho_close_usd_gal": "ho"})
+    uso = raw.get("uso_adj_daily.csv", pd.DataFrame(columns=["date", "uso_adjclose"])) \
+        .rename(columns={"uso_adjclose": "uso"})
     ovx = raw.get("ovx_daily.csv", pd.DataFrame(columns=["date", "ovx"]))
     irx = raw.get("irx_daily.csv", pd.DataFrame(columns=["date", "tbill13w_yield_pct"]))
 
@@ -42,13 +44,21 @@ def build(cfg: Config) -> pd.DataFrame:
     days = days[days >= start]
     px = pd.DataFrame(index=days)
     for df, col in ((spot, "spot"), (brent, "brent"), (cl, "cl"), (rb, "rb"), (ho, "ho"),
-                    (ovx, "ovx"), (irx, "tbill13w_yield_pct")):
+                    (uso, "uso"), (ovx, "ovx"), (irx, "tbill13w_yield_pct")):
         if not df.empty:
             px[col] = df.set_index("date")[col].reindex(days)
 
+    # ---- prices that are not prices: on 2020-04-20 the expiring May contract settled at
+    # -$37.63, and a percent change through a negative price is nonsense (-306% that day,
+    # -127% the next). Nobody holds the front contract into that; mask it and carry the
+    # last real price forward. Same for the cash print it dragged down with it.
+    px["cl_raw"] = px["cl"]
+    px["cl"] = px["cl"].where(px["cl"] > 1.0).ffill(limit=5)
+    px["spot"] = px["spot"].where(px["spot"] > 1.0)
+
     # ---- clean obvious bad prints in the EIA spot series (cross-checked against CL)
-    ret_spot = px["spot"].pct_change()
-    ret_cl = px["cl"].pct_change()
+    ret_spot = px["spot"].pct_change(fill_method=None)
+    ret_cl = px["cl"].pct_change(fill_method=None)
     bad = (ret_spot.abs() > cfg.spot_glitch_abs) & (ret_cl.abs() < cfg.spot_glitch_fut) & px["cl"].notna()
     n_bad = int(bad.sum())
     if n_bad:
@@ -57,11 +67,36 @@ def build(cfg: Config) -> pd.DataFrame:
         px.loc[bad, "spot"] = np.nan
     px["spot"] = px["spot"].ffill(limit=5)
 
-    # ---- the tradable instrument: CL front; spot extends history before CL exists
-    px["instr"] = px["cl"].where(px["cl"].notna(), px["spot"])
-    px["ret"] = px["instr"].pct_change()
     # daily cash return from the 13-week bill (ACT/252, decimal)
     px["cash_ret"] = (px["tbill13w_yield_pct"].ffill() / 100.0) / 252.0
+
+    # ---- the tradable instrument (2026-12-08). The front-month price series is NOT a
+    # return you can earn: every month the continuation jumps from the expiring contract
+    # to the next one, and a holder pays (contango) or collects (backwardation) that gap.
+    # v1 traded the raw continuation, so it ignored 20 years of roll cost and booked a
+    # +21% one-day "gain" on the negative-price print above. The honest series is a fund
+    # that actually holds and rolls the futures: USO's total return, minus the T-bill
+    # yield its collateral earns, is the excess return of a rolled crude position.
+    # Before USO exists (2006-04) the cleaned front-month change stands in - that stretch
+    # is signal warm-up only; no position is taken until backtest_start.
+    px["ret_front"] = px["cl"].where(px["cl"].notna(), px["spot"]).pct_change(fill_method=None)
+    if cfg.tradable == "uso_excess" and px["uso"].notna().sum() > 250:
+        uso_f = px["uso"].ffill(limit=5)   # a missed USO print is a flat day, not a gap
+        r_uso = uso_f.pct_change(fill_method=None) - px["cash_ret"].fillna(0.0)
+        px["ret"] = r_uso.where(uso_f.shift(1).notna() & uso_f.notna(), px["ret_front"])
+    else:
+        px["ret"] = px["ret_front"]
+    # a total-return index of that instrument: what trend signals should look at (a
+    # price series with roll gaps in it trends for reasons nobody can trade)
+    px["instr"] = (1.0 + px["ret"].fillna(0.0)).cumprod()
+
+    # ---- raw inputs for the candidate signals on the strategy bench (signals.CANDIDATES)
+    # carry: realized roll yield = what the rolled position earned beyond the front price
+    lu, lc = np.log(px["uso"].ffill(limit=5)), np.log(px["cl"])
+    px["roll_yield"] = (lu.diff(63) - lc.diff(63) - px["cash_ret"].fillna(0.0).rolling(63).sum()) * 4.0
+    # value: today's price against its own average 4.5-5.5 years ago (Asness-Moskowitz-Pedersen)
+    anchor = px["spot"].rolling(252, min_periods=200).mean().shift(int(4.5 * 252))
+    px["value_gap"] = np.log(anchor / px["spot"])
 
     # ---- 3-2-1 crack spread, $ per bbl of crude: (2 gasoline + 1 distillate - 3 crude)/3
     px["crack"] = (2 * px["rb"] * BBL_PER_GAL + px["ho"] * BBL_PER_GAL - 3 * px["cl"]) / 3.0

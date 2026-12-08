@@ -51,9 +51,9 @@ def sig_table():
 
 def results_table():
     rows = [["", "per year", "vs. risk taken"],
-            ["the system (20 yrs, after costs)", "+2.6%", "modest but real"],
-            ["just buying oil, same years", "-7.4%", "lost money"],
-            ["worst losing stretch", "-15%", "then recovered"]]
+            ["the system (20 yrs, after costs)", "+2.9%", "modest but real"],
+            ["just holding oil, same years", "+0.2%", "went nowhere"],
+            ["worst losing stretch", "-21%", "then recovered"]]
     t = Table([[Paragraph(f"<b>{c}</b>" if r == 0 else c, S["q"]) for c in row]
                for r, row in enumerate(rows)],
               colWidths=[1.78 * inch, 0.75 * inch, 0.97 * inch])
@@ -100,7 +100,7 @@ doc.addPageTemplates([PageTemplate(id="p", frames=frames, onPage=decorate)])
 story = [
     P("oilx &mdash; a robot that trades oil carefully", "title"),
     Spacer(1, 3),
-    P("Aria Jafari &middot; built in Python (about 5,000 lines, 74 automated checks) &middot; tested on 20 years of history &middot; running live on practice money since October 2026", "sub"),
+    P("Aria Jafari &middot; built in Python (about 5,000 lines, 102 automated checks) &middot; tested on 20 years of history &middot; running live on practice money since October 2026", "sub"),
     Spacer(1, 4),
     P("<b>The idea, in plain words:</b> oil is unusual because the facts that move its price are announced on a public schedule. Every Wednesday morning the "
       "US government says exactly how much oil is sitting in storage; every Friday the regulator says how traders are positioned; every day the market "
@@ -122,18 +122,18 @@ story = [
     P("Did it work? The honest answer", "h"),
     results_table(),
     Spacer(1, 2),
-    P("Then I tried to prove myself wrong: I reshuffled history 500 times to see what pure luck produces &mdash; my result beats about 9 out of 10 "
-      "luck runs. Good sign, not proof. I also checked that doing the <i>opposite</i> of my system loses money (it does), and the recent weak stretch "
-      "(the 2026 oil shock) is reported, not hidden.", "q"),
+    P("Then I tried to prove myself wrong: I reshuffled history 500 times to see what pure luck produces &mdash; my result beats about 49 out of 50 "
+      "luck runs. Good sign, not proof. I also checked that doing the <i>opposite</i> of my system loses money (it does), and the weak first decade "
+      "(2007 to 2016, barely above zero) is reported, not hidden.", "q"),
     P("The live robot", "h"),
-    P("Every hour it reads about 60 yes/no oil contracts on Kalshi (a US-regulated exchange where you can bet "
+    P("Every 20 minutes it reads about 80 yes/no oil contracts on Kalshi (a US-regulated exchange where you can bet "
       "on things like \"will oil close above $86 tomorrow\"), compares each price to its own estimate of fair value, and only "
       "quotes where the two can be trusted to agree &mdash; on a practice account, with strict size limits. <b>The honest history:</b> "
       "for its first month it placed zero trades, and I believed that was discipline. It wasn't. The exchange had renamed its data "
       "fields, and my code was reading every market as empty. I caught it by looking at the raw data instead of trusting a quiet log, "
       "fixed it, and added an alarm so a blind robot can never again pass for a careful one.", "q"),
     P("Questions I expect", "h"),
-    P("<b>\"2.6% a year? That's small.\"</b> For one market, after costs, with nothing massaged - yes, and that's the point. When my first test showed huge free money, the real finding was a bug (a stale price). Small and honest beats big and fake.", "q"),
+    P("<b>\"2.9% a year? That's small.\"</b> For one market, after costs, with nothing massaged - yes, and that's the point. When my first test showed huge free money, the real finding was a bug (a stale price). Small and honest beats big and fake.", "q"),
     P("<b>\"If the data is public, why does it work at all?\"</b> Because the people who could arbitrage it away work on faster things, many oil traders are hedging rather than profit-seeking, and maybe it partly doesn't - which is why the robot keeps grading itself in real time.", "q"),
     P("<b>\"Biggest lesson?\"</b> For a month, \"no trades\" and \"broken\" printed the same line in my logs. Now every part of the system reports what it actually saw, not just whether it crashed. Silence is not evidence.", "q"),
 ]

@@ -100,6 +100,7 @@ export function useTick(ms = 30000) {
 }
 
 /* ---------- the state of the machine ---------- */
+export const QUIET_MIN = 75;   // three missed 20-minute cycles and the page says so
 export function deriveStatus(S) {
   const h = S.health, age = h ? (Date.now() / 1000 - isoSec(h.ts)) / 60 : Infinity;
   const nMk = h?.series ? Object.values(h.series).reduce((a, s) => a + s.markets, 0) : 0;
@@ -109,7 +110,8 @@ export function deriveStatus(S) {
   if (!h) return { word: "Waiting", tone: "idle", line: "No cycle has reported in yet." };
   if (h.schema_suspect) return { word: "Blind", tone: "bear", line: "Market data is arriving in a shape the parser can't read. Any “no signals” right now means nothing." };
   if (h.ok === false) return { word: "Cut off", tone: "bear", line: "The last cycle couldn't reach the exchange. That is usually the network it ran on." };
-  if (age > 150) return { word: "Quiet", tone: "warn", line: "The last cycle reported " + ago(isoSec(h.ts)) + ". The scheduler may not be running." };
+  if (age > QUIET_MIN) return { word: "Quiet", tone: "warn", line: "The last cycle reported " + ago(isoSec(h.ts)) + ". It should run every 20 minutes, so the scheduler is skipping." };
+  if (h.maker?.blackout) return { word: "Standing aside", tone: S.autotrade ? "bull" : "idle", line: "The weekly inventory report is due, so the bot has pulled its quotes. It re-posts a few minutes after the number." };
   return {
     word: S.autotrade ? "Hunting" : "Armed", tone: S.autotrade ? "bull" : "idle",
     line: "The last cycle read " + nMk + " markets, " + (sig ? "found " + sig + (sig === 1 ? " signal" : " signals") : "found no mispricing")
@@ -117,7 +119,8 @@ export function deriveStatus(S) {
   };
 }
 
-const WHY = { low_oi: "too thinly traded", wing: "outside the zone where the model is trusted", stale_strip: "failed the price check",
+const WHY = { low_oi: "too thinly traded", wing: "too far from the current price to quote sensibly", stale_strip: "failed the price check",
+  inventory: "on the side the bot already holds enough of",
   window: "too close to or far from expiry", price_bounds: "without a sensible price", unparsable: "of an unknown type" };
 
 export function deriveChecks(S) {
@@ -126,7 +129,7 @@ export function deriveChecks(S) {
   if (!h) add("Heartbeat", "idle", "No cycle has written a health report yet.");
   else {
     const age = (Date.now() / 1000 - isoSec(h.ts)) / 60;
-    add("Heartbeat", age > 150 ? "warn" : "good", "Last cycle " + ago(isoSec(h.ts)) + (S.mode === "cloud" ? ", on the cloud runner." : ", on this computer."));
+    add("Heartbeat", age > QUIET_MIN ? "warn" : "good", "Last cycle " + ago(isoSec(h.ts)) + (S.mode === "cloud" ? ", on the cloud runner." : ", on this computer."));
     const ser = h.series ? Object.values(h.series) : [];
     const mk = ser.reduce((a, s) => a + s.markets, 0), two = ser.reduce((a, s) => a + s.two_sided, 0);
     if (h.ok === false && !mk) add("Market data", "bad", h.reason || "Nothing came back from the exchange.");
@@ -146,7 +149,8 @@ export function deriveChecks(S) {
     if (h.maker) {
       const rj = Object.entries(h.maker.rejects || {}).filter(([, v]) => v).sort((a, b) => b[1] - a[1]);
       add("Quoting", h.maker.staged ? "good" : "warn", h.maker.staged
-        ? h.maker.staged + " quotes chosen." + (rj.length ? " Most skipped markets were " + (WHY[rj[0][0]] || rj[0][0]) + " (" + rj[0][1] + ")." : "")
+        ? h.maker.staged + " quotes chosen" + (h.maker.sides ? " (" + h.maker.sides.bullish + " that gain if oil rises, " + h.maker.sides.bearish + " if it falls, " + h.maker.sides.neutral + " neutral)." : ".") + (rj.length ? " Most skipped markets were " + (WHY[rj[0][0]] || rj[0][0]) + " (" + rj[0][1] + ")." : "")
+        : h.maker.blackout ? "Quotes pulled for the scheduled inventory report (" + h.maker.blackout + " New York)."
         : "No quotes chosen." + (rj.length ? " Most markets were " + (WHY[rj[0][0]] || rj[0][0]) + " (" + rj[0][1] + ")." : ""));
     }
   }
@@ -167,7 +171,7 @@ export function deriveChecks(S) {
 
 export const SIG_NAME = { mom: "Price trend", crack: "Refining margin", inv_level: "Inventory level", inv_surprise: "Inventory surprise", cot: "Crowd positioning" };
 export const SIG_HINT = {
-  mom: "Oil trends: supply takes years to adjust.",
+  mom: "Oil trends, because supply takes years to adjust.",
   crack: "Fat refinery margins pull more crude through.",
   inv_level: "Stocks against their seasonal norm.",
   inv_surprise: "This week's report against what is typical.",
@@ -175,10 +179,35 @@ export const SIG_HINT = {
 };
 
 export const TONE = {
-  bull: { text: "text-bull", bg: "bg-bull", wash: "bg-bull-wash", hex: "#4fae87" },
-  good: { text: "text-bull", bg: "bg-bull", wash: "bg-bull-wash", hex: "#4fae87" },
-  bear: { text: "text-bear", bg: "bg-bear", wash: "bg-bear-wash", hex: "#d2625a" },
-  bad: { text: "text-bear", bg: "bg-bear", wash: "bg-bear-wash", hex: "#d2625a" },
-  warn: { text: "text-warn", bg: "bg-warn", wash: "bg-warn-wash", hex: "#e08a3c" },
-  idle: { text: "text-zinc-400", bg: "bg-zinc-500", wash: "bg-zinc-800/60", hex: "#71717a" },
+  bull: { text: "text-up", bg: "bg-up", wash: "bg-up/10" },
+  good: { text: "text-up", bg: "bg-up", wash: "bg-up/10" },
+  bear: { text: "text-down", bg: "bg-down", wash: "bg-down/10" },
+  bad: { text: "text-down", bg: "bg-down", wash: "bg-down/10" },
+  warn: { text: "text-attn", bg: "bg-attn", wash: "bg-attn/10" },
+  idle: { text: "text-muted", bg: "bg-faint", wash: "bg-sunk" },
 };
+
+/* ---------- theme ---------- */
+export function useTheme() {
+  const read = () => document.documentElement.dataset.theme
+    || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+  const [theme, setTheme] = useState(read);
+  const toggle = () => {
+    const next = read() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("oilx-theme", next); } catch (e) {}
+    setTheme(next);
+  };
+  return [theme, toggle];
+}
+
+/* which room of the page is open; kept in the address so a link lands on it */
+export function useRoom(rooms) {
+  const read = () => { const h = location.hash.slice(1); return rooms.includes(h) ? h : rooms[0]; };
+  const [room, set] = useState(read);
+  useEffect(() => { const f = () => set(read()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  return [room, (r) => { try { history.replaceState(null, "", "#" + r); } catch (e) {} set(r); }];
+}
+
+export const pct = (v, d = 0) => (v == null ? "–" : (v * 100).toFixed(d) + "%");
+export const settles = (h) => (h == null ? "" : h < 48 ? Math.round(h) + "h" : Math.round(h / 24) + "d");

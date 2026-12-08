@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Circle, Cloud, Droplets, ExternalLink, Laptop, Play, Power, RotateCcw, X, XCircle } from "lucide-react";
-import { TONE, ago, deriveChecks, isoSec, money, post, signed, useCountUp } from "../lib.js";
+import { AlertTriangle, Check, Circle, ExternalLink, Moon, Play, Power, RotateCcw, Sun, X, XCircle } from "lucide-react";
+import { QUIET_MIN, TONE, ago, deriveChecks, isoSec, money, post, signed, useTheme } from "../lib.js";
 
-/* ---------- a bento cell ---------- */
-export function Cell({ className = "", title, aside, children, delay = 0, label }) {
+/* ---------- an unboxed section: a rule, a heading, the thing ---------- */
+export function Panel({ className = "", title, aside, children, label }) {
   return (
-    <section aria-label={label || title} className={"cell animate-rise " + className} style={{ animationDelay: delay + "ms" }}>
+    <section aria-label={label || title} className={"panel min-w-0 " + className}>
       {(title || aside) && (
-        <header className="mb-4 flex min-h-[26px] flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          {title && <h2 className="cell-title">{title}</h2>}
+        <header className="mb-4 flex min-h-[30px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {title && <h2 className="panel-title">{title}</h2>}
           {aside}
         </header>
       )}
@@ -17,180 +17,195 @@ export function Cell({ className = "", title, aside, children, delay = 0, label 
   );
 }
 
-/* ---------- boot sequence ---------- */
-const BOOT = ["resolving bot endpoint", "requesting state snapshot", "decoding health report", "awaiting first reply"];
+export const Empty = ({ children, h = 220 }) => (
+  <div className="grid place-items-center rounded-lg border border-dashed border-line text-center text-[14px] text-muted" style={{ height: h }}>
+    <p className="max-w-[36ch] px-4">{children}</p>
+  </div>
+);
+
+/* ---------- first load ---------- */
 export function Boot({ failed }) {
-  const [n, setN] = useState(1);
-  useEffect(() => {
-    const t = setInterval(() => setN((v) => Math.min(BOOT.length, v + 1)), 420);
-    return () => clearInterval(t);
-  }, []);
   return (
     <main className="grid min-h-screen place-items-center p-6">
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl p-px" role="status" aria-live="polite">
-        <div aria-hidden="true" className="absolute -inset-[100%] animate-spinborder"
-          style={{ background: "conic-gradient(from 0deg, transparent 0 62%, #8a6f3f 78%, #e0bd7c 86%, transparent 94%)" }} />
-        <div className="relative rounded-[15px] bg-ink-900 p-7">
-          <div className="flex items-center gap-2.5">
-            <Droplets className="h-5 w-5 text-crude" aria-hidden="true" />
-            <span className="text-[15px] font-semibold tracking-tight">OIL<span className="text-crude">x</span></span>
-            <span className="text-[13px] text-zinc-500">Control Room</span>
-          </div>
-          <p className="mt-6 text-xl font-medium tracking-tight">{failed ? "Can't reach the bot yet" : "Connecting to the bot"}</p>
-          <ul className="num mt-4 space-y-1.5 text-[12.5px] text-zinc-500">
-            {BOOT.slice(0, n).map((l, i) => (
-              <li key={l} className="flex animate-rise items-center gap-2">
-                <span className="text-crude-dim">›</span>
-                <span className={i === n - 1 ? "text-zinc-300" : ""}>{l}</span>
-                {i < n - 1 ? <Check className="h-3 w-3 text-bull" aria-hidden="true" />
-                  : <span className="inline-block h-3.5 w-[7px] animate-caret bg-crude" aria-hidden="true" />}
-              </li>
-            ))}
-          </ul>
-          {failed && (
-            <p className="mt-5 text-[13px] leading-relaxed text-zinc-400">
-              No reply so far. Start the bot's dashboard with <span className="num text-zinc-200">scripts\10_dashboard.bat</span>,
-              or open the cloud dashboard link. This page keeps retrying on its own.
-            </p>
-          )}
-        </div>
+      <div className="w-full max-w-md" role="status" aria-live="polite">
+        <Wordmark />
+        <h1 className="mt-6 text-[30px] font-semibold leading-tight">{failed ? "Can't reach the bot yet" : "Reading the bot's last report"}</h1>
+        <p className="note mt-3">
+          {failed
+            ? <>No reply so far. If you are on the laptop, start the dashboard with <span className="font-mono text-[13px] text-ink">scripts\10_dashboard.bat</span>. This page keeps retrying on its own.</>
+            : "One moment."}
+        </p>
       </div>
     </main>
   );
 }
 
-/* ---------- header ---------- */
+function Wordmark() {
+  return (
+    <span className="inline-flex items-baseline gap-2">
+      <span className="text-[19px] font-bold" style={{ fontStretch: "76%", letterSpacing: "0.01em" }}>OILx</span>
+      <span className="text-[14px] text-muted">control room</span>
+    </span>
+  );
+}
+
+/* ---------- top bar ---------- */
 export function Header({ S, status, live }) {
   const d = S.demo || {};
   const bal = d.balance ?? d.last_known_balance;
-  const shown = useCountUp(bal ?? 0, 900);
   const tone = TONE[status.tone];
   const h = S.health;
+  const [theme, toggle] = useTheme();
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-ink-950/70 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-[1400px] items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-2.5">
-          <Droplets className="h-[18px] w-[18px] text-crude" aria-hidden="true" />
-          <span className="text-[15px] font-semibold tracking-tight">OIL<span className="text-crude">x</span></span>
-          <span className="hidden text-[13px] text-zinc-500 sm:inline">Control Room</span>
-        </div>
-
-        <div className="flex min-w-0 items-center gap-3 rounded-full border border-line bg-ink-900/80 py-1 pl-2.5 pr-3" role="status" aria-label="Bot connection status">
-          <span className="relative grid h-2.5 w-2.5 place-items-center">
-            {status.tone !== "idle" && <span className={"absolute inset-0 animate-ping2 rounded-full " + tone.bg} aria-hidden="true" />}
-            <span className={"relative h-2 w-2 rounded-full " + tone.bg} style={{ boxShadow: `0 0 10px ${tone.hex}` }} />
-          </span>
-          <span className={"text-[13px] font-medium " + tone.text}>{status.word}</span>
-          <span className="hidden h-3 w-px bg-line md:block" aria-hidden="true" />
-          <span className="num hidden text-[12px] text-zinc-500 md:inline">cycle {h ? ago(isoSec(h.ts)) : "–"}</span>
-          <span className="hidden h-3 w-px bg-line lg:block" aria-hidden="true" />
-          <span className="num hidden text-[12px] text-zinc-500 lg:inline" title="Round-trip time of the last sign-in to the exchange">
-            {S.api_latency_ms ? S.api_latency_ms + " ms" : "– ms"}
-          </span>
-          <span className="hidden items-center gap-1 text-[12px] text-zinc-500 sm:flex">
-            {live ? <Laptop className="h-3.5 w-3.5" aria-hidden="true" /> : <Cloud className="h-3.5 w-3.5" aria-hidden="true" />}
-            {live ? "local" : "cloud"}
+    <header className="sticky top-0 z-30 border-b border-line bg-ground/90 backdrop-blur">
+      <div className="mx-auto flex max-w-page items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
+        <Wordmark />
+        <div className="flex min-w-0 items-center gap-2.5" role="status" aria-label="Bot status">
+          <span className={"h-2 w-2 flex-none rounded-full " + tone.bg} aria-hidden="true" />
+          <span className={"text-[14px] font-medium " + tone.text}>{status.word}</span>
+          <span className="hidden truncate text-[13.5px] text-muted sm:inline">
+            last cycle {h ? ago(isoSec(h.ts)) : "not yet"}, {live ? "on this computer" : "in the cloud"}
           </span>
         </div>
-
-        <div className="ml-auto text-right">
-          <div className="label">Practice balance{d.balance == null && bal != null ? " (last known)" : ""}</div>
-          <div className="num text-[19px] font-medium leading-tight text-zinc-50 sm:text-[22px]" aria-live="off">{bal == null ? "–" : money(shown)}</div>
+        <div className="ml-auto flex items-center gap-4">
+          <div className="text-right leading-tight">
+            <div className="text-[12.5px] text-muted">Practice balance{d.balance == null && bal != null ? ", last known" : ""}</div>
+            <div className="fig text-[20px]">{bal == null ? "–" : money(bal)}</div>
+          </div>
+          <button type="button" onClick={toggle} className="grid h-9 w-9 place-items-center rounded-md border border-line text-muted transition-colors hover:border-faint hover:text-ink"
+            aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"}>
+            {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+          </button>
         </div>
       </div>
     </header>
   );
 }
 
-/* ---------- status + system checks ---------- */
-const CHECK_ICON = {
-  good: <Check className="h-3 w-3" aria-hidden="true" />, warn: <AlertTriangle className="h-3 w-3" aria-hidden="true" />,
-  bad: <XCircle className="h-3 w-3" aria-hidden="true" />, idle: <Circle className="h-3 w-3" aria-hidden="true" />,
-};
-const CHECK_WORD = { good: "OK", warn: "needs a look", bad: "broken", idle: "no data yet" };
-
-export function StatusPanel({ S, status, className, delay }) {
-  const checks = deriveChecks(S);
-  const bad = checks.filter((c) => c.state === "warn" || c.state === "bad");
-  const fills = (S.shadow_fills || []).length, resting = (S.resting || []).length;
-  const [open, setOpen] = useState(false);
+/* ---------- when the bot actually ran: one tick per cycle over two days ---------- */
+function Heartbeat({ S }) {
+  const HOURS = 48, now = Date.now() / 1000, t0 = now - HOURS * 3600;
+  const beats = (S.health_log || []).map((r) => ({ t: isoSec(r.ts), ok: r.ok !== false && !r.schema_suspect })).filter((b) => b.t >= t0).sort((a, b) => a.t - b.t);
+  const x = (t) => ((t - t0) / (HOURS * 3600)) * 100;
+  // any stretch longer than QUIET_MIN with no cycle is a gap worth seeing
+  const edges = [t0, ...beats.map((b) => b.t), now], gaps = [];
+  for (let i = 1; i < edges.length; i++) if (edges[i] - edges[i - 1] > QUIET_MIN * 60) gaps.push([edges[i - 1], edges[i]]);
+  const longest = gaps.reduce((a, g) => Math.max(a, g[1] - g[0]), 0);
   return (
-    <Cell className={className} delay={delay} label="Bot status">
-      <p className="label">Right now</p>
-      <h1 className="mt-1.5 max-w-[30ch] text-[22px] font-medium leading-snug tracking-tight text-zinc-50 sm:text-[26px]">{status.line}</h1>
-      <p className="mt-2 text-[13.5px] text-zinc-400">
-        {fills ? fills + " paper " + (fills === 1 ? "fill" : "fills") + " on record" : "No fills on record yet"}
-        {resting ? ", " + resting + " quotes resting on the practice exchange" : ""}{S.cycle_running ? ", a cycle is running now" : ""}.
-      </p>
-
-      <div className="mt-5 border-t border-line-soft pt-4">
-        <div className="flex flex-wrap items-baseline gap-x-3">
-          <h2 className="cell-title">System checks</h2>
-          <span className="text-[12.5px] text-zinc-500">
-            {bad.length ? `${checks.length - bad.length} of ${checks.length} healthy` : `all ${checks.length} healthy`}
-          </span>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {checks.map((c) => {
-            const t = TONE[c.state === "good" ? "good" : c.state === "warn" ? "warn" : c.state === "bad" ? "bad" : "idle"];
-            return (
-              <li key={c.name} title={c.detail}
-                className={"inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] " + (c.state === "good" ? "border-line text-zinc-300" : "border-transparent " + t.wash + " " + t.text)}>
-                <span className={c.state === "good" ? "text-bull" : ""}>{CHECK_ICON[c.state]}</span>{c.name}
-                <span className="sr-only"> – {CHECK_WORD[c.state]}</span>
-              </li>
-            );
-          })}
-        </ul>
-        {(open ? checks : bad).length > 0 && (
-          <ul className="mt-3 space-y-1.5">
-            {(open ? checks : bad).map((c) => (
-              <li key={c.name} className="flex gap-2 text-[13px] leading-relaxed text-zinc-400">
-                <span className={"mt-[5px] " + TONE[c.state === "good" ? "good" : c.state === "warn" ? "warn" : c.state === "bad" ? "bad" : "idle"].text}>{CHECK_ICON[c.state]}</span>
-                <span><span className="font-medium text-zinc-200">{c.name}.</span> {c.detail}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-          className="mt-3 text-[12.5px] text-zinc-500 underline-offset-4 transition hover:text-zinc-300 hover:underline">
-          {open ? "Show only what needs a look" : "Show what every check saw"}
-        </button>
+    <div>
+      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-[13.5px]">
+        <span className="font-medium text-ink">Cycles in the last two days</span>
+        <span className="text-muted">
+          {beats.length} ran{gaps.length ? <>, <span className="text-attn">longest silence {Math.round(longest / 3600)}h</span></> : ", none skipped"}
+        </span>
       </div>
-    </Cell>
-  );
-}
-
-/* ---------- KPI cells ---------- */
-function Kpi({ label, value, hint, tone }) {
-  return (
-    <div className="flex flex-col justify-center bg-ink-900 p-4">
-      <div className="label">{label}</div>
-      <div className={"num mt-1 text-[22px] font-medium leading-tight " + (tone || "text-zinc-50")}>{value}</div>
-      <div className="mt-0.5 min-h-[18px] text-[12px] text-zinc-500">{hint}</div>
+      <div className="relative h-7 overflow-hidden rounded bg-sunk" role="img"
+        aria-label={`${beats.length} cycles ran in the last 48 hours` + (gaps.length ? `, with ${gaps.length} silent stretches, the longest about ${Math.round(longest / 3600)} hours` : "")}>
+        {gaps.map(([a, b], i) => <span key={i} className="absolute inset-y-0 bg-attn/[0.13]" style={{ left: x(a) + "%", width: x(b) - x(a) + "%" }} />)}
+        {beats.map((b, i) => <span key={i} className={"absolute inset-y-1 w-[2px] rounded-full " + (b.ok ? "bg-data" : "bg-down")} style={{ left: `min(calc(${x(b.t)}% - 1px), calc(100% - 2px))` }} />)}
+      </div>
+      <div className="relative mt-1 h-4 text-[12px] text-faint" aria-hidden="true">
+        {[48, 36, 24, 12].map((hh) => <span key={hh} className="absolute -translate-x-1/2" style={{ left: ((HOURS - hh) / HOURS) * 100 + "%" }}>{hh}h ago</span>)}
+        <span className="absolute right-0">now</span>
+      </div>
     </div>
   );
 }
-export function KpiGrid({ S, className, delay }) {
-  const d = S.demo || {};
-  const pos = (d.positions || []).reduce((a, p) => a + Math.abs(p.position || 0), 0);
-  const carry = (S.curve || []).length ? S.curve[S.curve.length - 1].value : null;
-  const pnl = S.daily_pnl, h = S.health || {};
-  const flagged = h.signals ? h.signals.flagged : null;
+
+/* ---------- the opening band: what is happening, in a sentence ---------- */
+const CHECK_ICON = {
+  good: <Check className="h-3.5 w-3.5" aria-hidden="true" />, warn: <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />,
+  bad: <XCircle className="h-3.5 w-3.5" aria-hidden="true" />, idle: <Circle className="h-3.5 w-3.5" aria-hidden="true" />,
+};
+const toneOf = (s) => TONE[s === "good" ? "good" : s === "warn" ? "warn" : s === "bad" ? "bad" : "idle"];
+
+function Fact({ label, value, hint, tone }) {
   return (
-    <section aria-label="Key figures" className={"animate-rise grid grid-cols-2 gap-px bg-line sm:grid-cols-3 " + className} style={{ animationDelay: delay + "ms" }}>
-      <Kpi label="Today" value={pnl == null ? "–" : signed(pnl)} hint="since the first cycle today" tone={pnl > 0 ? "text-bull" : pnl < 0 ? "text-bear" : undefined} />
-      <Kpi label="Open contracts" value={String(pos)} hint={(S.resting || []).length + " quotes resting"} />
-      <Kpi label="Quotes wanted" value={String((S.maker_quotes || []).length)} hint={flagged == null ? "" : flagged + " signals set aside"} />
-      <Kpi label="WTI" value={S.cl_live ? "$" + S.cl_live.toFixed(2) : S.cl_last ? "$" + S.cl_last.toFixed(2) : "–"} hint={S.cl_live ? "latest cycle" : S.raw_asof ? "close of " + S.raw_asof : ""} />
-      <Kpi label="Oil volatility" value={S.ovx_live || S.ovx ? Math.round(S.ovx_live || S.ovx) + "%" : "–"} hint="OVX, annualised" />
-      <Kpi label="Futures curve" value={carry == null ? "–" : Math.round(Math.abs(carry) * 100) + "%"} hint={carry == null ? "builds from the laptop log" : carry >= 0 ? "backwardation / yr" : "contango / yr"} />
+    <div>
+      <dt className="text-[13px] text-muted">{label}</dt>
+      <dd className={"fig mt-0.5 text-[24px] leading-tight " + (tone || "")}>{value}</dd>
+      {hint && <dd className="text-[12.5px] text-faint">{hint}</dd>}
+    </div>
+  );
+}
+
+export function Now({ S, status }) {
+  const checks = deriveChecks(S);
+  const bad = checks.filter((c) => c.state === "warn" || c.state === "bad");
+  const [open, setOpen] = useState(false);
+  const d = S.demo || {};
+  const held = (d.positions || []).reduce((a, p) => a + Math.abs(p.position || 0), 0);
+  const carry = (S.curve || []).length ? S.curve[S.curve.length - 1].value : null;
+  const pnl = S.daily_pnl;
+  const wti = S.cl_live ?? S.cl_last;
+  const shown = open ? checks : bad;
+  return (
+    <section aria-label="Right now" className="rounded-xl border border-line bg-surface p-5 sm:p-7">
+      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div>
+          <h1 className="max-w-[26ch] text-[28px] font-semibold leading-[1.15] sm:text-[34px]">{status.line}</h1>
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+            {bad.length
+              ? <span className="inline-flex items-center gap-1.5 font-medium text-attn"><AlertTriangle className="h-4 w-4" aria-hidden="true" />{bad.length} of {checks.length} checks {bad.length === 1 ? "needs" : "need"} a look</span>
+              : <span className="inline-flex items-center gap-1.5 font-medium text-up"><Check className="h-4 w-4" aria-hidden="true" />All {checks.length} checks healthy</span>}
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-muted underline decoration-line underline-offset-4 transition-colors hover:text-ink">
+              {open ? "Hide the detail" : "What each check saw"}
+            </button>
+          </div>
+          {shown.length > 0 && (
+            <ul className="mt-3 space-y-2">
+              {shown.map((c) => (
+                <li key={c.name} className="flex gap-2.5 text-[14px] leading-relaxed text-muted">
+                  <span className={"mt-[5px] flex-none " + toneOf(c.state).text}>{CHECK_ICON[c.state]}</span>
+                  <span><span className="font-medium text-ink">{c.name}.</span> {c.detail}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="flex flex-col justify-between gap-6">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+            <Fact label="Today" value={pnl == null ? "–" : signed(pnl)} hint="practice dollars" tone={pnl > 0 ? "text-up" : pnl < 0 ? "text-down" : ""} />
+            <Fact label="Contracts held" value={String(held)} hint={(S.resting || []).length + " quotes resting"} />
+            <Fact label="WTI" value={wti ? "$" + wti.toFixed(2) : "–"} hint={S.cl_live ? "at the last cycle" : S.raw_asof ? "close of " + S.raw_asof : ""} />
+            <Fact label="Signal lean" value={S.score == null ? "–" : signed(S.score)} hint={S.score == null ? "" : Math.abs(S.score) < 0.1 ? "no real lean" : S.score > 0 ? "bullish" : "bearish"} />
+            <Fact label="Oil volatility" value={S.ovx_live || S.ovx ? Math.round(S.ovx_live || S.ovx) + "%" : "–"} hint="OVX, a year" />
+            <Fact label="Futures curve" value={carry == null ? "–" : Math.round(Math.abs(carry) * 100) + "%"} hint={carry == null ? "no reading yet" : carry >= 0 ? "backwardation a year" : "contango a year"} />
+          </dl>
+          <Heartbeat S={S} />
+        </div>
+      </div>
     </section>
   );
 }
 
+/* ---------- the rooms ---------- */
+export function RoomNav({ rooms, room, setRoom }) {
+  const refs = useRef({});
+  const onKey = (e) => {
+    const i = rooms.findIndex((r) => r.id === room);
+    const j = e.key === "ArrowRight" ? (i + 1) % rooms.length : e.key === "ArrowLeft" ? (i - 1 + rooms.length) % rooms.length : -1;
+    if (j < 0) return;
+    e.preventDefault(); setRoom(rooms[j].id); refs.current[rooms[j].id]?.focus();
+  };
+  return (
+    <div role="tablist" aria-label="Sections" onKeyDown={onKey} className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      {rooms.map((r) => {
+        const on = r.id === room;
+        return (
+          <button key={r.id} ref={(el) => (refs.current[r.id] = el)} type="button" role="tab" id={"tab-" + r.id} aria-selected={on} aria-controls={"room-" + r.id}
+            tabIndex={on ? 0 : -1} onClick={() => setRoom(r.id)}
+            className={"whitespace-nowrap border-b-2 px-3 pb-2.5 pt-2 text-[15px] font-medium transition-colors " + (on ? "border-data text-ink" : "border-transparent text-muted hover:text-ink")}>
+            {r.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /* ---------- controls ---------- */
-export function Controls({ S, live, reload, className, delay }) {
+export function Controls({ S, live, reload, className }) {
   const [toast, setToast] = useState("");
   const [ask, setAsk] = useState(null);
   const dlg = useRef(null);
@@ -201,75 +216,70 @@ export function Controls({ S, live, reload, className, delay }) {
 
   if (!live) {
     return (
-      <Cell className={className} delay={delay} title="Controls">
-        <p className="text-[13.5px] leading-relaxed text-zinc-400">
-          This page is a read-only snapshot the cloud bot publishes after every cycle. Running, stopping and resuming happen in GitHub Actions.
-        </p>
+      <Panel className={className} title="Controls">
+        <p className="note">This page shows what the cloud bot published after its last cycle. Running, stopping and resuming happen on GitHub.</p>
         {repo && (
           <div className="mt-4 grid gap-2">
-            <a className="btn" href={repo + "/actions/workflows/cycle.yml"} rel="noopener"><Play className="h-3.5 w-3.5 text-crude" aria-hidden="true" />Run a cycle<ExternalLink className="ml-auto h-3.5 w-3.5 text-zinc-600" aria-hidden="true" /></a>
-            <a className="btn" href={repo + "/actions/workflows/control.yml"} rel="noopener"><Power className="h-3.5 w-3.5 text-bear" aria-hidden="true" />Stop, resume or flatten<ExternalLink className="ml-auto h-3.5 w-3.5 text-zinc-600" aria-hidden="true" /></a>
+            <a className="btn !justify-start" href={repo + "/actions/workflows/cycle.yml"} rel="noopener"><Play className="h-4 w-4 text-data" aria-hidden="true" />Run a cycle on GitHub<ExternalLink className="ml-auto h-4 w-4 text-faint" aria-hidden="true" /></a>
+            <a className="btn !justify-start" href={repo + "/actions/workflows/control.yml"} rel="noopener"><Power className="h-4 w-4 text-down" aria-hidden="true" />Stop, resume or close positions<ExternalLink className="ml-auto h-4 w-4 text-faint" aria-hidden="true" /></a>
           </div>
         )}
-      </Cell>
+      </Panel>
     );
   }
   return (
-    <Cell className={className} delay={delay} title="Controls">
+    <Panel className={className} title="Controls">
       <button type="button" role="switch" aria-checked={!!S.autotrade} onClick={() => run("api/autotrade", { on: !S.autotrade })}
-        className="flex w-full items-center justify-between gap-4 rounded-md border border-line bg-ink-800 px-3 py-2.5 text-left text-[13px] font-medium transition hover:border-zinc-600">
+        className="btn w-full !justify-between">
         Trade automatically every hour
-        <span className={"relative h-5 w-9 flex-none rounded-full transition-colors duration-300 " + (S.autotrade ? "bg-crude" : "bg-zinc-700")}>
-          <span className={"absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-zinc-50 shadow transition-transform duration-300 ease-spring " + (S.autotrade ? "translate-x-4" : "")} />
+        <span className={"relative h-5 w-9 flex-none rounded-full transition-colors " + (S.autotrade ? "bg-data" : "bg-line")}>
+          <span className={"absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-ground transition-transform " + (S.autotrade ? "translate-x-4" : "")} />
         </span>
       </button>
       <div className="mt-2 grid gap-2">
-        <button type="button" className="btn !border-crude-dim !bg-crude-wash !text-crude-bright" disabled={S.cycle_running || S.killed} onClick={() => run("api/cycle", {})}>
-          <Play className="h-3.5 w-3.5" aria-hidden="true" />{S.cycle_running ? "Cycle running…" : "Run a cycle now"}
+        <button type="button" className="btn" disabled={S.cycle_running || S.killed} onClick={() => run("api/cycle", {})}>
+          <Play className="h-4 w-4 text-data" aria-hidden="true" />{S.cycle_running ? "Cycle running" : "Run a cycle now"}
         </button>
         <button type="button" className="btn" onClick={() => setAsk({ title: "Close all positions?", body: "Cancels every resting quote and sells every open contract at the market, on the practice account.", yes: "Close all positions", go: () => run("api/flatten", {}) })}>
-          <X className="h-3.5 w-3.5" aria-hidden="true" />Close all positions
+          <X className="h-4 w-4" aria-hidden="true" />Close all positions
         </button>
         {S.killed
-          ? <button type="button" className="btn !border-transparent !bg-bull-wash !text-bull" onClick={() => run("api/kill", { on: false })}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Resume trading</button>
-          : <button type="button" className="btn !border-transparent !bg-bear-wash !text-bear" onClick={() => setAsk({ title: "Stop everything?", body: "Turns off the hourly schedule, cancels resting quotes, closes open positions and blocks all trading until you press Resume.", yes: "Stop everything", go: () => run("api/kill", { on: true }) })}><Power className="h-3.5 w-3.5" aria-hidden="true" />Stop everything</button>}
+          ? <button type="button" className="btn !border-up/50 !text-up" onClick={() => run("api/kill", { on: false })}><RotateCcw className="h-4 w-4" aria-hidden="true" />Resume trading</button>
+          : <button type="button" className="btn !border-down/50 !text-down" onClick={() => setAsk({ title: "Stop everything?", body: "Turns off the schedule, cancels resting quotes, closes open positions and blocks all trading until you press Resume trading.", yes: "Stop everything", go: () => run("api/kill", { on: true }) })}><Power className="h-4 w-4" aria-hidden="true" />Stop everything</button>}
       </div>
-      <dialog ref={dlg} onClose={() => setAsk(null)} className="max-w-sm rounded-xl border border-line bg-ink-800 p-6 text-zinc-100 backdrop:bg-black/70 backdrop:backdrop-blur-sm">
+      <dialog ref={dlg} onClose={() => setAsk(null)} className="max-w-sm rounded-xl border border-line bg-surface p-6 text-ink backdrop:bg-black/60">
         {ask && (<>
-          <h2 className="text-lg font-medium tracking-tight">{ask.title}</h2>
-          <p className="mt-2 text-[13.5px] leading-relaxed text-zinc-400">{ask.body}</p>
+          <h2 className="text-[20px] font-semibold">{ask.title}</h2>
+          <p className="note mt-2">{ask.body}</p>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" className="btn" onClick={() => dlg.current.close()}>Cancel</button>
-            <button type="button" className="btn !border-transparent !bg-bear-wash !text-bear" onClick={() => { dlg.current.close(); ask.go(); }}>{ask.yes}</button>
+            <button type="button" className="btn !border-down/50 !text-down" onClick={() => { dlg.current.close(); ask.go(); }}>{ask.yes}</button>
           </div>
         </>)}
       </dialog>
-      {toast && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[80vw] -translate-x-1/2 animate-rise rounded-lg border border-line bg-ink-700 px-4 py-2.5 text-[13px] shadow-2xl">{toast}</div>}
-    </Cell>
+      {toast && <div role="status" className="fixed bottom-5 left-1/2 z-50 max-w-[80vw] -translate-x-1/2 rounded-lg border border-line bg-surface px-4 py-2.5 text-[14px] shadow-lg">{toast}</div>}
+    </Panel>
   );
 }
 
-/* ---------- activity log ---------- */
+/* ---------- activity log: the bot's own words, so set like a terminal ---------- */
 function lineTone(l) {
-  if (/FAILED|Traceback|Error\b|error|refusing|KILL/.test(l)) return "text-bear";
-  if (/^=====|^---|^\$ oilx|^-{5,}/.test(l)) return "text-zinc-600";
-  if (/placed|resting |shadow fill|maker: \d|PICK:/.test(l)) return "text-crude";
-  if (/forward check|WARNING|skipped|unavailable|flagged/.test(l)) return "text-warn";
-  return "text-zinc-400";
+  if (/FAILED|Traceback|Error\b|error|refusing|KILL/.test(l)) return "text-down";
+  if (/^=====|^---|^\$ oilx|^-{5,}/.test(l)) return "text-faint";
+  if (/placed|resting |shadow fill|maker: \d|PICK:/.test(l)) return "text-data";
+  if (/forward check|WARNING|skipped|unavailable|flagged|standing aside/.test(l)) return "text-attn";
+  return "text-muted";
 }
-export function ActivityLog({ S, className, delay }) {
+export function ActivityLog({ S, className }) {
   const box = useRef(null);
   const lines = (S.logs || []).filter((l, i, a) => l.trim() !== "" || (a[i - 1] || "").trim() !== "");
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [lines.length, S.ts]);
   return (
-    <Cell className={className} delay={delay} title="Activity log" aside={<span className="num text-[11.5px] text-zinc-600">{lines.length} lines, newest last</span>}>
-      <div ref={box} tabIndex={0} role="log" aria-label="Bot activity" className="num h-[280px] overflow-auto rounded-lg border border-line-soft bg-ink-950 p-3 text-[11.5px] leading-[1.7]">
-        {lines.length ? lines.map((l, i) => (
-          <div key={i} className={"whitespace-pre-wrap break-words " + lineTone(l)}>
-            <span className="mr-3 select-none text-zinc-700">{String(i + 1).padStart(3, "0")}</span>{l}
-          </div>
-        )) : <div className="text-zinc-600">No activity logged yet.</div>}
+    <Panel className={className} title="Activity log" aside={<span className="text-[13px] text-faint">{lines.length} lines, newest last</span>}>
+      <div ref={box} tabIndex={0} role="log" aria-label="Bot activity" className="h-[420px] overflow-auto rounded-lg bg-sunk p-4 font-mono text-[12.5px] leading-[1.7]">
+        {lines.length ? lines.map((l, i) => <div key={i} className={"whitespace-pre-wrap break-words " + lineTone(l)}>{l}</div>)
+          : <div className="text-faint">Nothing logged yet. Lines appear after the first cycle.</div>}
       </div>
-    </Cell>
+    </Panel>
   );
 }

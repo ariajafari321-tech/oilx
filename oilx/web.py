@@ -28,7 +28,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import risk, signals
 from .config import Config
 
 log = logging.getLogger("oilx.web")
@@ -182,23 +181,32 @@ def build_state(cfg: Config, *, mode: str = "local", autotrade: bool | None = No
     except Exception as e:
         out["price_error"] = str(e)
 
-    # signals + target position
+    # signals + target position: the SAME weighted, rescaled, kill-switched view the
+    # backtest trades (backtest.current_view), not a plain average of the scores
     try:
+        from . import backtest as bt_mod
         from . import panel as panel_mod
         pnl = panel_mod.build(cfg)
-        sc = signals.compute_all(pnl, cfg).dropna(how="all")
-        last = sc.iloc[-1]
-        vol = float(risk.realized_vol(pnl["ret"], cfg.vol_lookback_days).iloc[-1])
-        score = float(last.mean())
-        scalar = min(cfg.vol_target / vol, cfg.max_leverage)
-        out["signals"] = {k: round(float(v), 2) for k, v in last.items()}
-        out["signal_asof"] = str(sc.index[-1].date())
-        out["score"] = round(score, 2)
-        out["inst_vol"] = round(vol, 3)
-        out["target_pos"] = round(max(-cfg.max_leverage, min(cfg.max_leverage, score * scalar)), 3)
+        v = bt_mod.current_view(pnl, cfg)
+        out["signals"] = {k: round(x, 2) for k, x in v["signals"].items()}
+        out["weights"] = v["weights"]
+        out["contrib"] = v["contrib"]
+        out["signal_asof"] = v["asof"]
+        out["score"] = round(v["score"], 2)
+        out["inst_vol"] = round(v["inst_vol"], 3)
+        out["target_raw"] = v["target_raw"]
+        out["target_pos"] = v["target_pos"]
+        out["kill_state"] = v["kill_state"]
+        out["book_drawdown"] = v["drawdown"]
         out["ovx"] = round(float(pnl["ovx"].ffill().iloc[-1]), 1) if "ovx" in pnl else None
     except Exception as e:
         out["signal_error"] = str(e)
+
+    # the long-horizon record: backtest headline + the strategy bench (written by
+    # `oilx bench`, which the hosted cycle re-runs once a day)
+    out["bench"] = _read_json(cfg.out_dir / "strategy_bench.json")
+    out["backtest"] = _read_json(cfg.out_dir / "backtest_headline.json")
+    out["kalshi_score"] = _read_json(cfg.out_dir / "kalshi_score.json")
 
     # kalshi scan + health + strip + maker
     p = cfg.out_dir / "kalshi_scan_latest.json"

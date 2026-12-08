@@ -28,7 +28,7 @@ of this still pay?** Three honest answers:
   compete for it and slow money (index funds, hedgers) has other objectives.
 - Hedgers in oil are *paid to be there* (an airline shorting fuel risk doesn't care about
   a half-Sharpe signal), and someone collects what they pay.
-- Some of it may be luck anyway. The project's bootstrap says the result beats ~90% of
+- Some of it may be luck anyway. The project's bootstrap says the result beats ~98% of
   luck — good, not conclusive, and the write-up never claims more.
 
 **The real product is the risk control.** Any intern can fit a signal; the part a desk

@@ -13,7 +13,7 @@ The bot runs on GitHub Actions (free hosted runners) on a schedule:
 
 | workflow | when | what |
 |---|---|---|
-| `oilx cycle` | hourly through the New York day, lighter overnight and weekends | scan, trade, equity desk |
+| `oilx cycle` | every 20 minutes (GitHub skips some; quotes expire after 25 so a skip leaves none stale) | scan, trade, equity desk, grade settled results, daily strategy bench |
 | `oilx EIA burst` | Wednesdays, 10:27–11:37 New York | scan + trade every 2 minutes around the inventory report |
 | `oilx refresh data` | weekdays after the close | re-download EIA / CFTC / futures data so the signals never go stale |
 | `oilx control` | by hand ("Run workflow") | stop (kill switch), resume, or flatten |

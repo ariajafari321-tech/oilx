@@ -59,7 +59,10 @@ def _walkforward_weights(scores: pd.DataFrame, ret: pd.Series, cfg: Config) -> p
     return wdf.sort_index()
 
 
-def run(panel: pd.DataFrame, cfg: Config) -> Result:
+def _core(panel: pd.DataFrame, cfg: Config) -> dict:
+    """Scores -> walk-forward weights -> combined score -> vol-targeted position ->
+    kill switch -> P&L. The one path both the backtest and the live view go through, so
+    "what the bot says today" can never drift from "what was tested"."""
     scores = signals.compute_all(panel, cfg)
     ret = panel["ret"]
     bt_start = pd.Timestamp(cfg.backtest_start)
@@ -88,6 +91,49 @@ def run(panel: pd.DataFrame, cfg: Config) -> Result:
     gross, costs = pnl_of(pos_final)
     net = (gross - costs).loc[bt_start:]
     nav = (1 + net.fillna(0.0)).cumprod()
+    return {"scores": scores, "ret": ret, "weights": weights, "score": score,
+            "inst_vol": inst_vol, "pos_raw": pos, "pos": pos_final, "kill_state": kill_state,
+            "gross": gross, "costs": costs, "net": net, "nav": nav, "bt_start": bt_start}
+
+
+def current_view(panel: pd.DataFrame, cfg: Config) -> dict:
+    """Today's view, computed exactly the way the backtest trades it: each signal's
+    score, the walk-forward weight it currently carries, the combined score, and the
+    position after volatility targeting and the kill switch.
+
+    (Until 2026-12-08 the dashboard, the desk note and the equity desk each showed a
+    plain average of the five scores - not the weighted, rescaled number that was
+    backtested. One function now feeds all of them.)"""
+    c = _core(panel, cfg)
+    sc = c["scores"].dropna(how="all")
+    asof = sc.index[-1]
+    last = sc.loc[asof]
+    w = c["weights"].reindex(c["scores"].index).ffill().loc[asof]
+    w = w / w.sum()
+    contrib = (last * w).fillna(0.0)
+    vol = float(c["inst_vol"].loc[asof])
+    ks = c["kill_state"].reindex(c["scores"].index).loc[asof]
+    nav = c["nav"]
+    return {
+        "asof": str(asof.date()),
+        "signals": {k: round(float(v), 3) for k, v in last.items() if pd.notna(v)},
+        "weights": {k: round(float(v), 3) for k, v in w.items()},
+        "contrib": {k: round(float(v), 3) for k, v in contrib.items()},
+        "score": round(float(c["score"].loc[asof]), 3),          # in [-1, 1]
+        "inst_vol": round(vol, 4),
+        "target_raw": round(float(c["pos_raw"].loc[asof]), 3),   # before the kill switch
+        "target_pos": round(float(c["pos"].loc[asof]), 3),       # after it
+        "kill_state": None if pd.isna(ks) else round(float(ks), 2),  # 1 on, 0 flat, between = scaling back in
+        "drawdown": round(float(nav.iloc[-1] / nav.cummax().iloc[-1] - 1), 4),
+    }
+
+
+def run(panel: pd.DataFrame, cfg: Config) -> Result:
+    c = _core(panel, cfg)
+    scores, ret, weights, score = c["scores"], c["ret"], c["weights"], c["score"]
+    pos_final, kill_state, gross, costs, net, nav = (c[k] for k in
+                                                     ("pos", "kill_state", "gross", "costs", "net", "nav"))
+    bt_start = c["bt_start"]
 
     daily = pd.DataFrame({
         "ret_instr": ret, "score": score, "position": pos_final,
@@ -133,6 +179,59 @@ def run(panel: pd.DataFrame, cfg: Config) -> Result:
     }
     return Result(daily=daily, weights=weights, summary=summary,
                   per_signal=per_signal, honesty=honesty)
+
+
+def bench(panel: pd.DataFrame, cfg: Config) -> dict:
+    """The strategy bench: every traded signal and every famous candidate, each graded
+    standalone on the same tradable returns, in two halves of history.
+
+    Promotion rule, fixed before looking (2026-12-08): a candidate trades only if its
+    standalone Sharpe is positive in BOTH halves AND adding it does not lower the
+    combined book's Sharpe. Passing one half is how backtests get overfit. The table is
+    regenerated as data arrives, so a rejected idea can earn its way in - and a traded
+    one can be seen failing."""
+    import dataclasses
+    bt = pd.Timestamp(cfg.backtest_start)
+    ret = panel["ret"]
+    days = ret.loc[bt:].index
+    mid = days[len(days) // 2]
+    base = _core(panel, cfg)
+    base_sr = stats.sharpe(base["net"])
+    rows = []
+
+    def grade(name: str, s: pd.Series, status: str, label: str, blurb: str, extra: dict):
+        pnl = (s.shift(1) * ret).loc[bt:]
+        rows.append({"name": name, "label": label, "blurb": blurb, "status": status,
+                     "sharpe": round(stats.sharpe(pnl), 2),
+                     "first_half": round(stats.sharpe(pnl.loc[:mid]), 2),
+                     "second_half": round(stats.sharpe(pnl.loc[mid:]), 2), **extra})
+
+    live_labels = {"mom": ("Trend", "Follow the 3- and 12-month trend, harder when inventories agree."),
+                   "crack": ("Refining margin", "Long when refiners are paid well to buy crude."),
+                   "inv_level": ("Inventory level", "Long when stocks are below their seasonal norm."),
+                   "inv_surprise": ("Inventory surprise", "Trade the weekly report against the usual change."),
+                   "cot": ("Crowd positioning", "Lean against extreme speculator positioning.")}
+    for name in base["scores"].columns:
+        lab, blurb = live_labels.get(name) or signals.CANDIDATE_INFO.get(name, (name, ""))
+        grade(name, base["scores"][name], "trading", lab, blurb, {})
+    for name, fn in signals.CANDIDATES.items():
+        if name in cfg.active:
+            continue
+        s = fn(panel, cfg)
+        with_it = _core(panel, dataclasses.replace(cfg, active=list(cfg.active) + [name]))
+        sr_with = stats.sharpe(with_it["net"])
+        pnl = (s.shift(1) * ret).loc[bt:]
+        h1, h2 = stats.sharpe(pnl.loc[:mid]), stats.sharpe(pnl.loc[mid:])
+        passes = h1 > 0 and h2 > 0 and sr_with >= base_sr
+        why = ("passes: positive in both halves and the book is no worse with it" if passes
+               else "lost money in " + ("both halves" if h1 <= 0 and h2 <= 0 else
+                                        "the first half" if h1 <= 0 else "the second half")
+               if (h1 <= 0 or h2 <= 0) else "adds nothing: the book is no better with it")
+        lab, blurb = signals.CANDIDATE_INFO[name]
+        grade(name, s, "passes" if passes else "benched", lab, blurb,
+              {"book_with": round(sr_with, 2), "why": why})
+    return {"asof": str(ret.dropna().index[-1].date()), "split": str(mid.date()),
+            "start": str(bt.date()), "book_sharpe": round(base_sr, 2), "rows": rows}
 
 
 def save(res: Result, cfg: Config) -> None:

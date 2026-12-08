@@ -3,6 +3,8 @@
   python -m oilx fetch        refresh every raw data file from the free sources
   python -m oilx backtest     build panel -> run backtest -> write outputs + tearsheet
   python -m oilx now          print today's signal scores and target position
+  python -m oilx bench        grade every traded signal and every famous candidate
+                              strategy (carry, value, trend variants) and say which trade
   python -m oilx kalshi-scan  price Kalshi's WTI markets off a flat-vol digital model
                               (--snapshot FILE for offline; --forward / --vol override)
   python -m oilx kalshi-score grade every logged signal that has settled (P&L + Brier)
@@ -31,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="oilx")
     ap.add_argument("command", choices=["fetch", "backtest", "now", "recommend", "serve",
                                         "kalshi-scan", "kalshi-score", "kalshi-demo",
-                                        "equity-pick", "equity-score", "burst",
+                                        "equity-pick", "equity-score", "burst", "bench",
                                         "export-state", "stop", "resume", "flatten"])
     ap.add_argument("--minutes", type=float, default=70.0, help="burst: how long to run")
     ap.add_argument("--interval", type=float, default=120.0, help="burst: seconds between passes")
@@ -143,7 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         kc = cfg.kalshi
         out_dir = cfg.out_dir
         if args.command == "kalshi-score":
-            print(kalshi.score(out_dir / "kalshi_signals_log.jsonl"))
+            print(kalshi.score(out_dir / "kalshi_signals_log.jsonl",
+                               cache_path=out_dir / "kalshi_results.json",
+                               summary_path=out_dir / "kalshi_score.json", max_fetch=150))
             return 0
         if args.command == "kalshi-demo":
             from . import kalshi_demo
@@ -328,6 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         probe_base = float(probe_cfg.get("min_edge", 0.03)) if probe_cfg.get("enabled") else None
         sigs, quotes = [], []
         maker_rej: dict = {}
+        maker_fits: dict = {}
         wing_z = float(kc.get("wing_z", 0.7))
         health_series, all_markets, fwds, fwd_check = {}, [], {}, {}
         import math as _math
@@ -361,11 +366,19 @@ def main(argv: list[str] | None = None) -> int:
                                 taker_rate=float(kc.get("taker_rate", 0.07)),
                                 stale_sd_frac=float(kc.get("stale_sd_frac", 0.1)))
             if maker_cfg.get("enabled"):
+                v2 = bool(maker_cfg.get("fit", False))
                 quotes += kalshi.maker_quotes(
                     by_series, f, sigma, underlying=name, reject_counts=maker_rej,
                     wing_z=wing_z, distrust_forward=distrust,
                     anchor=bool(pf and pf["source"] == "strip"),
-                    margin=float(maker_cfg.get("margin", 0.02)) + extra,  # Brent pays for its proxy vol
+                    # v2 prices off the strip's own curve, so Brent's proxy-vol penalty
+                    # only applies where a strip has no fit and the model stands in
+                    margin=float(maker_cfg.get("margin", 0.02)) + (0.0 if v2 else extra),
+                    model_margin_extra=extra if v2 else 0.0,
+                    fit=v2, both_sides=v2, move_sd=float(maker_cfg.get("move_sd", 0.0)),
+                    life_min=float(maker_cfg.get("quote_life_min", 25)),
+                    fair_band=tuple(maker_cfg.get("fair_band", (0.08, 0.92))),
+                    fits_out=maker_fits,
                     max_depth=float(maker_cfg.get("max_depth", 0.06)),
                     min_oi=float(maker_cfg.get("min_open_interest", 500)),
                     max_quotes=int(maker_cfg.get("max_resting_orders", 6)),
@@ -373,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
                     max_days=float(kc.get("max_days_to_close", 45)),
                     stale_sd_frac=float(kc.get("stale_sd_frac", 0.1)))
         sigs.sort(key=lambda s: (s.flags != "", s.tier != "main", -s.edge))
-        n_fills = 0
+        n_fills, blackout, inventory = 0, None, {}
         if maker_cfg.get("enabled"):
             out_dir.mkdir(parents=True, exist_ok=True)
             qp = out_dir / "kalshi_maker_quotes.json"
@@ -393,8 +406,34 @@ def main(argv: list[str] | None = None) -> int:
                               f"(fair at quote {row['model_p']:.2f})")
                 except Exception as e:
                     log.warning("shadow-fill check skipped: %s", e)
-            quotes.sort(key=lambda q: -q["oi"])
-            quotes = quotes[:int(maker_cfg.get("max_resting_orders", 6))]
+            blackout = kalshi.event_blackout(
+                maker_cfg.get("blackouts", []),
+                before_min=float(maker_cfg.get("blackout_before_min", 10)),
+                after_min=float(maker_cfg.get("blackout_after_min", 5)))
+            inventory = {}
+            if maker_cfg.get("fit", False):
+                # v2: every candidate (both sides) is kept for the trader, which re-picks
+                # against LIVE positions; this pick uses the positions it last reported
+                (out_dir / "kalshi_maker_candidates.json").write_text(_json.dumps(
+                    [] if blackout else quotes))
+                pos = (_json.loads((out_dir / "kalshi_positions.json").read_text())
+                       if (out_dir / "kalshi_positions.json").exists() else {})
+                inventory = kalshi.net_inventory(pos.get("positions", []))
+                quotes = kalshi.select_quotes(
+                    quotes, inventory, reject_counts=maker_rej,
+                    held={p_["ticker"] for p_ in pos.get("positions", [])},
+                    size=int(maker_cfg.get("contracts_per_order", 5)),
+                    max_quotes=int(maker_cfg.get("max_resting_orders", 6)),
+                    max_net=float(maker_cfg.get("max_net_contracts", 10)),
+                    skew=float(maker_cfg.get("inventory_skew", 0.002)),
+                    min_margin=float(maker_cfg.get("min_margin", 0.01)))
+            else:
+                quotes.sort(key=lambda q: -q["oi"])
+                quotes = quotes[:int(maker_cfg.get("max_resting_orders", 6))]
+            if blackout:
+                print(f"maker: standing aside for {blackout} - no quotes rest through a "
+                      "scheduled release")
+                quotes = []
             qp.write_text(_json.dumps(quotes, indent=1))
             why = ", ".join(f"{k} {v}" for k, v in sorted(maker_rej.items()) if v)
             print(f"maker: {len(quotes)} passive quotes staged for the demo trader"
@@ -417,7 +456,11 @@ def main(argv: list[str] | None = None) -> int:
                 signals={"main": sum(1 for s in sigs if not s.flags and s.tier == "main"),
                          "probe": sum(1 for s in sigs if not s.flags and s.tier == "probe"),
                          "flagged": sum(1 for s in sigs if s.flags)},
-                maker={"staged": len(quotes), "rejects": maker_rej, "shadow_fills": n_fills})
+                maker={"staged": len(quotes), "rejects": maker_rej, "shadow_fills": n_fills,
+                       "fits": maker_fits, "blackout": blackout if maker_cfg.get("enabled") else None,
+                       "inventory": inventory if maker_cfg.get("enabled") else {},
+                       "sides": {sd: sum(1 for q in quotes if q.get("dir", 0) == dv)
+                                 for sd, dv in (("bullish", 1), ("bearish", -1), ("neutral", 0))}})
         return 0
 
     from . import panel as panel_mod
@@ -444,18 +487,41 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\ntearsheet: {out}")
         return 0
 
+    if args.command == "bench":
+        # The long-horizon record in two small files the dashboard reads: the backtest
+        # headline, and the strategy bench (every traded signal and every famous
+        # candidate graded standalone, with the promotion verdict).
+        import json as _json
+        from . import backtest
+        res = backtest.run(pnl, cfg)
+        b = backtest.bench(pnl, cfg)
+        cfg.out_dir.mkdir(parents=True, exist_ok=True)
+        (cfg.out_dir / "strategy_bench.json").write_text(_json.dumps(b, indent=1))
+        nav = res.daily["nav"].dropna()
+        step = max(1, len(nav) // 400)
+        (cfg.out_dir / "backtest_headline.json").write_text(_json.dumps({
+            "asof": b["asof"], "start": b["start"], "summary": res.summary,
+            "honesty": res.honesty, "tradable": cfg.tradable,
+            "nav": [{"time": d.strftime("%Y-%m-%d"), "value": round(float(v), 4)}
+                    for d, v in nav.iloc[::step].items()]}, indent=1))
+        print(f"strategy bench as of {b['asof']} (halves split at {b['split']}; "
+              f"book Sharpe {b['book_sharpe']})")
+        for r in b["rows"]:
+            print(f"  {r['label']:>18} [{r['status']:>7}]  full {r['sharpe']:+.2f}  "
+                  f"first half {r['first_half']:+.2f}  second half {r['second_half']:+.2f}"
+                  + (f"  ({r['why']})" if r.get("why") else ""))
+        return 0
+
     if args.command == "now":
-        from . import risk, signals
-        scores = signals.compute_all(pnl, cfg)
-        last = scores.dropna(how="all").iloc[-1]
-        vol = risk.realized_vol(pnl["ret"], cfg.vol_lookback_days).iloc[-1]
-        print(f"as of {scores.index[-1].date()}  (instrument vol ~{vol*100:.0f}%/yr)")
-        for k, v in last.items():
-            print(f"  {k:>13}: {v:+.2f}")
-        eq = last.mean()
-        scalar = min(cfg.vol_target / vol, cfg.max_leverage)
-        print(f"  equal-weight score {eq:+.2f} -> target position {eq*scalar:+.2f}x NAV")
-        print("  (walk-forward weights apply in the backtest; `now` shows equal weights)")
+        from . import backtest
+        v = backtest.current_view(pnl, cfg)
+        print(f"as of {v['asof']}  (instrument vol ~{v['inst_vol']*100:.0f}%/yr)")
+        for k, x in v["signals"].items():
+            print(f"  {k:>13}: {x:+.2f}  x weight {v['weights'][k]:.2f} = {v['contrib'][k]:+.3f}")
+        ks = v["kill_state"]
+        print(f"  combined score {v['score']:+.2f} -> target position {v['target_pos']:+.2f}x NAV"
+              + ("" if ks in (None, 1.0) else f"  (kill switch: {'flat' if ks == 0 else 'scaling back in'})"))
+        print("  (walk-forward weights, the same path the backtest trades)")
         return 0
     return 1
 

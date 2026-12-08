@@ -35,8 +35,8 @@ def sig_mom(panel: pd.DataFrame, cfg: Config) -> pd.Series:
     0.75x when it fights it. Theory-prescribed, not fitted; off via config."""
     px = panel["instr"]
     vol = panel["ret"].rolling(63, min_periods=40).std() * np.sqrt(252)
-    r63 = px.pct_change(63)
-    r252x21 = px.pct_change(252 - 21).shift(21)
+    r63 = px.pct_change(63, fill_method=None)
+    r252x21 = px.pct_change(252 - 21, fill_method=None).shift(21)
     z = 0.5 * (r63 / (vol * np.sqrt(63 / 252)) + r252x21 / (vol * np.sqrt(231 / 252)))
     score = _squash(z, cfg.z_scale)
     if cfg.mom_inv_conditioning and "inv_level_z" in panel:
@@ -101,8 +101,77 @@ SIGNALS = {
 }
 
 
+# ---------------------------------------------------------------- the strategy bench
+# Well-known long-horizon strategies, written down exactly as published and kept on the
+# bench: computed and graded every day, but NOT traded unless they earn it (see
+# backtest.bench for the promotion rule). A famous name is a hypothesis, not a result.
+
+def _level_score(x: pd.Series, cfg: Config) -> pd.Series:
+    """Scale a raw level by its own expanding spread (no look-ahead), then squash."""
+    sd = x.expanding(min_periods=252).std()
+    return _squash(x / sd, cfg.z_scale)
+
+
+def cand_carry(panel: pd.DataFrame, cfg: Config) -> pd.Series:
+    """Carry (Erb-Harvey 2006; Koijen-Moskowitz-Pedersen-Vrugt 2018): be long when the
+    curve pays you to hold (backwardation), short when it charges you (contango).
+    Measured as the roll yield a rolled position actually realized over the last quarter."""
+    return _level_score(panel["roll_yield"], cfg).rename("carry")
+
+
+def cand_value(panel: pd.DataFrame, cfg: Config) -> pd.Series:
+    """Value (Asness-Moskowitz-Pedersen 2013): long when the price is low against its own
+    level about five years ago, short when it is high - slow mean reversion."""
+    return _level_score(panel["value_gap"], cfg).rename("value")
+
+
+def cand_trend_1_3_12(panel: pd.DataFrame, cfg: Config) -> pd.Series:
+    """Time-series momentum at 1, 3 and 12 months, equally blended (Moskowitz-Ooi-
+    Pedersen 2012; Hurst-Ooi-Pedersen 2017). The live `mom` signal is a close cousin
+    (3 months + 12-skip-1); this is the textbook spec, kept here as its control."""
+    px = panel["instr"]
+    vol = panel["ret"].rolling(63, min_periods=40).std() * np.sqrt(252)
+    z = sum(px.pct_change(n, fill_method=None) / (vol * np.sqrt(n / 252)) for n in (21, 63, 252)) / 3
+    return _squash(z, cfg.z_scale).rename("trend_1_3_12")
+
+
+def cand_ma_cross(panel: pd.DataFrame, cfg: Config) -> pd.Series:
+    """The 50/200-day moving-average cross ("golden cross"): long while the fast average
+    is above the slow one, short while it is below."""
+    px = panel["instr"]
+    return np.sign(px.rolling(50).mean() - px.rolling(200).mean()).rename("ma_cross")
+
+
+def cand_donchian(panel: pd.DataFrame, cfg: Config) -> pd.Series:
+    """Donchian channel breakout, the Turtle traders' entry rule: go long on a new
+    55-day high, short on a new 55-day low, hold until the opposite breakout."""
+    px = panel["instr"]
+    hi, lo = px.rolling(55).max().shift(1), px.rolling(55).min().shift(1)
+    s = pd.Series(np.nan, index=px.index)
+    s[px > hi] = 1.0
+    s[px < lo] = -1.0
+    return s.ffill().fillna(0.0).rename("donchian")
+
+
+CANDIDATES = {
+    "carry": cand_carry,
+    "value": cand_value,
+    "trend_1_3_12": cand_trend_1_3_12,
+    "ma_cross": cand_ma_cross,
+    "donchian": cand_donchian,
+}
+CANDIDATE_INFO = {
+    "carry": ("Carry", "Long when the futures curve pays you to hold, short when it charges you."),
+    "value": ("Value", "Long when oil is cheap against its level five years ago, short when dear."),
+    "trend_1_3_12": ("Trend 1/3/12", "Follow the 1-, 3- and 12-month price trend, equally blended."),
+    "ma_cross": ("Golden cross", "Long while the 50-day average is above the 200-day, else short."),
+    "donchian": ("Turtle breakout", "Long on a new 55-day high, short on a new 55-day low."),
+}
+
+
 def compute_all(panel: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     out = pd.DataFrame(index=panel.index)
     for name in cfg.active:
-        out[name] = SIGNALS[name](panel, cfg)
+        fn = SIGNALS.get(name) or CANDIDATES[name]   # a promoted candidate trades like any signal
+        out[name] = fn(panel, cfg)
     return out

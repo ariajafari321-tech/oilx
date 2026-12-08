@@ -35,6 +35,7 @@ class Config:
     min_weight: float
     block_days: int
     n_boot: int
+    tradable: str = "uso_excess"   # "uso_excess" (rolled, honest) or "cl_front" (raw continuation)
     kalshi: dict = field(default_factory=dict)
     equities: dict = field(default_factory=dict)
     news: dict = field(default_factory=dict)
@@ -75,6 +76,7 @@ def load(path: str | Path = "config.toml") -> Config:
         min_weight=float(w.get("min_weight", 0.10)),
         block_days=int(e.get("block_days", 10)),
         n_boot=int(e.get("n_boot", 500)),
+        tradable=str(p.get("tradable", "uso_excess")),
         kalshi=dict(raw.get("kalshi", {})),
         equities=dict(raw.get("equities", {})),
         news=dict(raw.get("news", {})),

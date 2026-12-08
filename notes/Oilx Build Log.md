@@ -6,6 +6,97 @@ tags: [oilx, log]
 Same format as the pmx [[Build Log]]: newest first; each entry records a decision, the
 alternative considered, and why.
 
+## 2026-12-08: the month's evidence, read properly
+
+Four weeks in the cloud left three logs worth reading together, and they said three
+different things were wrong.
+
+**1. The scheduler ran about twice a day.** `cycle.yml` asked for an hourly run; GitHub
+delivered 79 cycles in 28 days. The "cancel and repost every cycle" rule only protects a
+quote if the next cycle comes. Bids posted on a Sunday were filled on a Monday, 26 hours
+and $4 of oil later. The cron is now every 20 minutes (Aria's edit), but a schedule is
+a request, so the protection moved to where it cannot be skipped: **every maker order
+now carries an expiry the exchange enforces** (`quote_life_min = 25`). A missed run
+means no quotes, not stale ones. Paper fills follow the same rule and log the quote's
+age, so staleness is a number from now on.
+
+**2. The maker was a one-way bet.** `maker_quotes` tried the YES side first and stopped
+at the first side that fit, then ranked by open interest. 87 of 109 paper fills were YES
+bids, most of them above the forward, on the busiest (daily) strip: long oil, in a
+month oil fell 20%. On 2026-12-07 five YES bids on consecutive strikes of one strip were
+all hit by the same $1.50 drop. Graded against settlement, the first maker's paper fills
+averaged about -10c a contract (57 WTI fills, 13 settlement days: a point estimate, not
+a verdict). Rebuilt as v2:
+- **Fair value is the strip's own curve** (`StripFit`). probit(price) is a straight
+  line in log-strike for a lognormal settle, so a weighted fit through a strip's mids
+  reads off the market's forward and vol for exactly that expiry; curvature terms are
+  added only when they cut the error by a fifth. On the 2026-11-09 fixture the strip
+  implied 60% vol against OVX's 57%, and the fit sits within 1c of every mid. The
+  flat-vol model made each quote a bet on OVX against the market's skew; the fit takes
+  no such view. Range-only strips get the two lognormal parameters by grid search.
+- **Both sides, balanced** (`select_quotes`): one bullish and one bearish quote per
+  strip at most; inventory plus same-direction quotes capped at 10 contracts per
+  underlying; prices shaded toward getting flat (the reservation-price idea from
+  Avellaneda-Stoikov, 0.2c per contract held). The trader re-picks against LIVE
+  positions, so a fill since the scan counts immediately.
+- **Margin scales with the contract** (`move_sd`): at least one standard deviation of
+  the move in fair value over a quote's life. A near-expiry at-the-money contract moves
+  ~10c on a 0.25% wiggle, so a flat 2c margin there was a free option; month-end
+  contracts move ~1c and keep the base margin. The effect is to quote the slower strips.
+- **No quotes through the EIA report** (Wed 10:30, Thu 11:00 in holiday weeks).
+Alternative considered: skew the quotes with the five-signal view. Rejected for now -
+the signals look weeks ahead and these contracts settle in days; nothing in the record
+says the view helps here, and a market maker with a view is a directional trader with
+worse fills. The taker scan is unchanged: its 35 clean main-tier signals graded
++12c a contract across 6 settlement days, too few to conclude anything, not few enough
+to throw away.
+
+**3. The backtest earned a return nobody can earn.** It traded the raw front-month
+continuation: no roll cost for 20 years, and a +21% one-day "gain" on 2020-04-20 from
+a percent change through a negative price. The tradable instrument is now a fund that
+holds and rolls the futures (USO total return minus T-bills), with the negative print
+masked. I expected the Sharpe to fall. It rose, 0.30 -> 0.42, because the freak day
+added more variance than return and 2022-now turns positive once backwardation's roll
+yield is counted (it was -0.17 on the raw series). Max drawdown got worse, -15.4% ->
+-20.7%. Stress test: delay every signal a full extra day and it is 0.35. The one signal
+that reads futures closes an hour after USO's close (crack) can be lagged a day with no
+change (0.42). Resume and one-pager figures need the new numbers.
+
+Also fixed on the way: the dashboard, the desk note and the equity desk each showed a
+plain average of the five scores, not the weighted, rescaled, kill-switched number that
+was backtested. `backtest.current_view` now feeds all of them (today: +0.06, where the
+plain average said 0.00).
+
+**The strategy bench.** Asked to bring in famous long-horizon strategies, I wrote five
+down as published and graded them on the honest returns, with the promotion rule fixed
+first: positive standalone Sharpe in both halves of history AND the book no worse with
+it. None passed.
+
+| candidate | 2007-2016 | 2016-now | verdict |
+|---|---|---|---|
+| carry (roll yield; Erb-Harvey, Koijen et al.) | -0.30 | -0.38 | lost in both halves |
+| value (5-year reversal; Asness-Moskowitz-Pedersen) | +0.04 | -0.36 | lost in the second |
+| trend 1/3/12-month (Moskowitz-Ooi-Pedersen) | +0.38 | +0.23 | book no better (0.39 vs 0.42) |
+| 50/200 moving-average cross | +0.27 | +0.06 | book no better |
+| 55-day Donchian breakout (Turtles) | +0.40 | +0.15 | book no better |
+
+Carry and value are cross-sectional results: long the backwardated commodities against
+the contangoed ones. Timing ONE market with them is a different trade, and here it
+loses. The trend variants work, but they are the signal already traded. They stay in
+`signals.CANDIDATES`, regraded daily by `oilx bench` and shown on the dashboard, so a
+rejected idea can earn its way in and a traded one can be seen failing (inv_level, at
++0.01, is one to watch).
+
+**Dashboard, fourth version.** Three dark terminal looks were each called ugly, so the
+problem was the genre: everything on one screen at one visual weight, four accent
+colours on near-black. Now: one sentence first, five rooms instead of one wall
+(Overview, Market making, Long-term record, Oil stocks, Log and controls), a cool
+palette where blue is the bot's ink and the single warm colour only ever means "look at
+this", light and dark themes, and a two-day ruler with a tick for every cycle that
+actually ran - the scheduler problem would have been visible on day one.
+
+102 tests (22 new).
+
 ## 2026-11-10 (midday): the guard that switched the bot off every morning
 
 First full day in the cloud. Overnight it signed in and rested six WTI quotes; by 9:50am

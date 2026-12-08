@@ -10,6 +10,11 @@ backtest_start = "2007-01-03"   # first day positions are taken (all signals liv
 seasonal_years = 5              # years of history behind the inventory seasonal
 spot_glitch_abs = 0.12          # |spot move| above this while futures moved little -> treat as bad print
 spot_glitch_fut = 0.04          # ..."little" means |CL move| below this
+tradable = "uso_excess"         # what the backtest earns. "uso_excess" = a fund that holds
+                                # and rolls the futures (USO total return minus T-bills):
+                                # roll cost included, no negative-price artifact.
+                                # "cl_front" = the raw front-month continuation (v1; it
+                                # ignores the roll and is kept only for comparison).
 
 [lags]
 # Conservative availability lags so nothing is traded on data before its release.
@@ -121,17 +126,42 @@ max_contracts_per_order = 2
 max_orders_per_run = 3
 
 # Maker mode (2026-10-28): instead of only TAKING displayed prices, rest passive bids a
-# margin below model fair on liquid strips - the pmx trader study's core finding was that
-# makers earn roughly what takers lose. Orders are cancelled and reposted every cycle so
-# nothing stale ever rests. This is the main source of (good-priced) fills.
+# margin below fair on liquid strips - the pmx trader study's core finding was that
+# makers earn roughly what takers lose.
+#
+# v2 (2026-12-08), after a month of live paper fills averaged -10c a contract:
+#   - fair value is the strip's OWN smoothed price curve, not the OVX model, so a quote
+#     is no longer a bet against the market's skew (87 of 109 fills had been YES bids)
+#   - both sides are quoted and balanced against what is already held
+#   - the margin scales with how far fair can move while the quote rests
+#   - every order expires on the exchange, so a missed cycle cannot leave stale bids
+#   - no quotes rest through the weekly inventory release
 [kalshi.demo.maker]
 enabled = true
-margin = 0.02                   # bid at model fair minus this (and never above ask - 1c)
+fit = true                      # v2 on. false = the v1 flat-vol maker, YES side first
+margin = 0.02                   # floor: never bid closer to fair than this
+move_sd = 1.0                   # margin >= this many standard deviations of the move in
+                                # fair value over one quote lifetime. A near-expiry
+                                # at-the-money contract moves ~10c on a 0.25% wiggle; a
+                                # month-end one about 1c.
+quote_life_min = 25             # orders expire after this (cycle runs every 20 minutes)
+fair_band = [0.15, 0.85]        # only quote contracts whose fair value is inside this:
+                                # in the wings a 1c fitting error is half the margin
 max_depth = 0.06                # may rest up to this far below the current best bid
                                 # (fix 2026-11-03: requiring join-the-bid in tight books
                                 # meant fair - margin < bid everywhere -> zero quotes)
 max_resting_orders = 6
 contracts_per_order = 5
+max_net_contracts = 10          # per underlying: bullish (or bearish) contracts held plus
+                                # every same-direction quote, as if all filled at once
+inventory_skew = 0.002          # dollars of price shading per net contract held: holding
+                                # +10 bullish, new bullish bids sit 2c lower and bearish
+                                # bids 2c higher (Avellaneda-Stoikov reservation price)
+min_margin = 0.01               # the skew can never pull a bid closer to fair than this
+blackouts = ["WED 10:30", "THU 11:00"]  # New York time: the EIA weekly report (Thursday in
+                                # holiday weeks). No quotes rest from 10 min before...
+blackout_before_min = 10
+blackout_after_min = 5          # ...to 5 min after.
 min_open_interest = 300         # only rest in markets with real activity
                                 # (was 500; a 2026-11-09 look at the live weekly strip
                                 # showed OI concentrated 100-1100 with only ~4 of 27

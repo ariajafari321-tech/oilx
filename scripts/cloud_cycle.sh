@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One hosted run of the oilx bot (GitHub Actions). Usage: cloud_cycle.sh <mode>
-#   cycle    scan + trade + equity desk            (the hourly job)
+#   cycle    scan + trade + equity desk + grading  (every 20 minutes)
 #   burst    EIA release mode: every 2 min for 70 min, starting 10:27 New York
 #   stop     set the KILL switch, cancel quotes, close positions
 #   resume   clear the KILL switch
@@ -20,7 +20,12 @@ run() { echo "\$ oilx $*" >>"$LOG"; python -m oilx "$@" >>"$LOG" 2>&1 || echo "(
 
 { echo; echo "===== cloud $MODE $(date -u +%FT%TZ) ====="; } >>"$LOG"
 case "$MODE" in
-  cycle)   run kalshi-scan; run kalshi-demo; run equity-pick ;;
+  cycle)   run kalshi-scan; run kalshi-demo; run equity-pick
+           run kalshi-score          # grade what has settled (results are cached)
+           # the long-horizon record (backtest + strategy bench): once a day is plenty
+           # - re-run only when the nightly data refresh has brought a new trading day
+           last_day="$(tail -n 1 data/raw/cl_front_daily.csv | cut -d, -f1)"
+           grep -q "\"asof\": \"$last_day\"" data/out/strategy_bench.json 2>/dev/null || run bench ;;
   burst)   run burst --wait-until 10:27 --max-wait 45 --minutes 70 --interval 120; run equity-pick ;;
   stop)    run stop ;;
   resume)  run resume ;;

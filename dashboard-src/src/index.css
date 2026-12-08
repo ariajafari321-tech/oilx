@@ -1,31 +1,72 @@
+/* One family, two widths: Archivo at normal width for reading, narrowed for headings
+   and figures (the proportions of lettering stencilled on tanks and pipe). */
 @font-face {
-  font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900;
-  src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
-}
-@font-face {
-  font-family: "Geist Mono Variable"; font-style: normal; font-display: swap; font-weight: 100 900;
-  src: url("../node_modules/@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+  font-family: "Archivo Variable"; font-style: normal; font-display: swap;
+  font-weight: 100 900; font-stretch: 62% 125%;
+  src: url("../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2") format("woff2-variations");
 }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  html { background: #09090b; color-scheme: dark; }
-  body { @apply bg-ink-950 font-sans text-zinc-100 antialiased; font-feature-settings: "ss01", "cv11"; }
-  ::selection { background: rgba(201, 162, 94, 0.3); }
-  :focus-visible { outline: 2px solid #c9a25e; outline-offset: 2px; border-radius: 4px; }
-  * { scrollbar-width: thin; scrollbar-color: #27272a transparent; }
+  /* Night shift: deep petroleum, with ice blue as the bot's ink. Analogous cool hues do
+     the everyday work so the one warm colour (attn) only ever means "look at this". */
+  :root, :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: 19 34 39;      /* #132227 petroleum */
+    --surface: 26 45 51;     /* #1a2d33 */
+    --sunk: 15 27 31;        /* #0f1b1f */
+    --line: 42 64 71;        /* #2a4047 */
+    --ink: 231 237 234;      /* #e7edea tank white */
+    --muted: 163 182 181;    /* #a3b6b5 */
+    --faint: 127 151 150;    /* #7f9796 */
+    --data: 143 211 232;     /* #8fd3e8 ice */
+    --attn: 240 170 96;      /* #f0aa60 flare */
+    --up: 124 203 164;       /* #7ccba4 */
+    --down: 238 143 128;     /* #ee8f80 */
+  }
+  /* Day shift: the same roles on painted-steel grey. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --ground: 237 241 239;   /* #edf1ef */
+    --surface: 248 250 249;  /* #f8faf9 */
+    --sunk: 226 232 229;     /* #e2e8e5 */
+    --line: 205 215 211;     /* #cdd7d3 */
+    --ink: 21 39 44;         /* #15272c */
+    --muted: 80 100 101;     /* #506465 */
+    --faint: 112 131 130;    /* #708382 */
+    --data: 24 104 130;      /* #186882 */
+    --attn: 160 92 14;       /* #a05c0e */
+    --up: 28 120 84;         /* #1c7854 */
+    --down: 178 68 56;       /* #b24438 */
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme]) {
+      color-scheme: light;
+      --ground: 237 241 239; --surface: 248 250 249; --sunk: 226 232 229; --line: 205 215 211;
+      --ink: 21 39 44; --muted: 80 100 101; --faint: 112 131 130;
+      --data: 24 104 130; --attn: 160 92 14; --up: 28 120 84; --down: 178 68 56;
+    }
+  }
+  html { background: rgb(var(--ground)); }
+  body { @apply bg-ground font-sans text-[15px] leading-normal text-ink antialiased; font-variant-numeric: tabular-nums; }
+  ::selection { background: rgb(var(--data) / 0.28); }
+  :focus-visible { outline: 2px solid rgb(var(--data)); outline-offset: 2px; border-radius: 4px; }
+  * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+  h1, h2, h3 { font-stretch: 82%; }
 }
 @layer components {
-  .num { @apply font-mono tabular-nums tracking-tight; }
-  .label { @apply text-[11.5px] font-medium text-zinc-500; }
-  .cell { @apply relative bg-ink-900 p-5; }
-  .cell-title { @apply text-[13px] font-medium text-zinc-300; }
-  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-ink-800 px-3 py-2 text-[13px] font-medium text-zinc-200 transition duration-200 ease-spring hover:border-zinc-600 hover:bg-ink-700 active:scale-[.98] disabled:cursor-default disabled:opacity-40; }
-  .seg { @apply inline-flex rounded-md border border-line bg-ink-950 p-0.5; }
-  .seg button { @apply rounded-[5px] px-2.5 py-1 text-[12px] font-medium text-zinc-500 transition duration-200 ease-spring hover:text-zinc-300; }
-  .seg button[aria-selected="true"] { @apply bg-ink-700 text-zinc-100; }
+  .fig { font-stretch: 80%; @apply font-semibold tracking-[-0.01em]; }   /* a headline figure */
+  .panel { @apply border-t border-line pt-4; }                          /* an unboxed section */
+  .panel-title { @apply text-[17px] font-semibold text-ink; }
+  .note { @apply text-[13.5px] leading-relaxed text-muted; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3.5 py-2 text-[14px] font-medium text-ink transition-colors hover:border-faint disabled:cursor-default disabled:opacity-40; }
+  .seg { @apply inline-flex rounded-md border border-line p-0.5; }
+  .seg button { @apply rounded-[5px] px-2.5 py-1 text-[13px] font-medium text-muted transition-colors hover:text-ink; }
+  .seg button[aria-selected="true"] { @apply bg-surface text-ink; }
+  .th { @apply border-b border-line pb-2 text-left text-[12.5px] font-medium text-faint; }
+  .td { @apply border-b border-line/60 py-2; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

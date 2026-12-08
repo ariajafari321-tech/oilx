@@ -73,15 +73,16 @@ def live_curve(cl_front: float) -> dict | None:
 
 
 def build_note(cfg: Config, panel: pd.DataFrame, nav: float = 10_000.0) -> str:
+    from . import backtest as bt_mod
     scores = signals.compute_all(panel, cfg).dropna(how="all")
     last = scores.iloc[-1]
     asof = scores.index[-1].date()
-    score = float(last.mean())
-    inst_vol = float(risk.realized_vol(panel["ret"], cfg.vol_lookback_days).iloc[-1])
+    view = bt_mod.current_view(panel, cfg)   # the weighted view the backtest trades
+    score = view["score"]
+    inst_vol = view["inst_vol"]
     cl = float(panel["cl"].ffill().iloc[-1])
     ovx = float(panel["ovx"].ffill().iloc[-1]) if "ovx" in panel else float("nan")
-    scalar = min(cfg.vol_target / inst_vol, cfg.max_leverage)
-    pos = max(-cfg.max_leverage, min(cfg.max_leverage, score * scalar))
+    pos = view["target_pos"]
     direction = "LONG" if pos > 0.02 else "SHORT" if pos < -0.02 else "FLAT"
 
     # data-freshness guard: a desk note on stale data is worse than no note
