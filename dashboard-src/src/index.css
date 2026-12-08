@@ -65,7 +65,7 @@
   .seg { @apply inline-flex rounded-md border border-line p-0.5; }
   .seg button { @apply rounded-[5px] px-2.5 py-1 text-[13px] font-medium text-muted transition-colors hover:text-ink; }
   .seg button[aria-selected="true"] { @apply bg-surface text-ink; }
-  .th { @apply border-b border-line pb-2 text-left text-[12.5px] font-medium text-faint; }
+  .th { @apply whitespace-nowrap border-b border-line pb-2 text-left text-[12.5px] font-medium text-faint; }
   .td { @apply border-b border-line/60 py-2; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -411,6 +411,7 @@ def main(argv: list[str] | None = None) -> int:
                 before_min=float(maker_cfg.get("blackout_before_min", 10)),
                 after_min=float(maker_cfg.get("blackout_after_min", 5)))
             inventory = {}
+            all_cands = list(quotes)
             if maker_cfg.get("fit", False):
                 # v2: every candidate (both sides) is kept for the trader, which re-picks
                 # against LIVE positions; this pick uses the positions it last reported
@@ -434,6 +435,19 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"maker: standing aside for {blackout} - no quotes rest through a "
                       "scheduled release")
                 quotes = []
+            paper_cfg = kc.get("paper", {})
+            if paper_cfg.get("enabled") and maker_cfg.get("fit", False) and not args.snapshot:
+                # the simulated book: same candidates, real prices, its own inventory
+                try:
+                    from . import paperbook
+                    from dataclasses import asdict as _asdict
+                    pb = paperbook.step(
+                        out_dir, all_cands, [_asdict(s_) for s_ in sigs], all_markets,
+                        paper=paper_cfg, maker=maker_cfg, blackout=blackout,
+                        results_fn=kalshi.fetch_result)
+                    print(paperbook.render(pb))
+                except Exception as e:
+                    log.warning("paper book skipped this cycle: %s", e)
             qp.write_text(_json.dumps(quotes, indent=1))
             why = ", ".join(f"{k} {v}" for k, v in sorted(maker_rej.items()) if v)
             print(f"maker: {len(quotes)} passive quotes staged for the demo trader"

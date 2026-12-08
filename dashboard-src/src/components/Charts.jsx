@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Empty, Panel } from "./Shell.jsx";
-import { cents, settles, signed } from "../lib.js";
+import { ago, cents, cents1, isoSec, market, money, settles, signed } from "../lib.js";
 
 // chart colours are the same roles as the rest of the page, read from the theme
 const C = { data: "rgb(var(--data))", up: "rgb(var(--up))", down: "rgb(var(--down))", line: "rgb(var(--line))",
@@ -34,8 +34,12 @@ function Series({ data, color = C.data, id, fmt, title, height = 240, yWidth = 5
             </linearGradient>
           </defs>
           <CartesianGrid stroke={C.line} strokeOpacity={0.55} vertical={false} />
-          <XAxis dataKey="t" tick={AXIS} tickLine={false} axisLine={false} minTickGap={56} tickFormatter={xFmt} />
-          <YAxis orientation="right" width={yWidth} tick={AXIS} tickLine={false} axisLine={false} domain={["auto", "auto"]} tickFormatter={fmt} />
+          {/* the x labels sit clear of the plot and stop short of the price column, so the
+              last date can never run into the lowest price */}
+          <XAxis dataKey="t" tick={AXIS} tickLine={false} axisLine={false} minTickGap={56} tickFormatter={xFmt}
+            tickMargin={10} height={34} padding={{ left: 4, right: 12 }} />
+          <YAxis orientation="right" width={yWidth} tick={AXIS} tickLine={false} axisLine={false} domain={["auto", "auto"]} tickFormatter={fmt}
+            tickMargin={6} padding={{ top: 6, bottom: 6 }} />
           <Tooltip content={<Tip fmt={fmt} title={title} />} cursor={{ stroke: C.faint, strokeDasharray: "3 4" }} />
           {baseline != null && <ReferenceLine y={baseline} stroke={C.faint} strokeDasharray="2 4" />}
           {refY != null && <ReferenceLine y={refY} stroke={C.attn} strokeDasharray="3 4"
@@ -249,5 +253,85 @@ export function Spark({ values, w = 72, h = 22 }) {
       <path d={pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join("")} fill="none" stroke={C.data} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
       <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="2" fill={C.data} />
     </svg>
+  );
+}
+
+/* ---------- the simulated book: paper trades on real prices ---------- */
+const DIRW = { 1: "gains if oil rises", "-1": "gains if oil falls", 0: "neutral" };
+export function PaperBook({ S, className }) {
+  const P = S.paper, b = P?.book;
+  if (!b) return <Panel className={className} title="The simulated book"><p className="note">Starts at the first cycle after the paper book is switched on: $1,000 of pretend cash, trading against the real exchange's prices.</p></Panel>;
+  const data = (P.equity || []).map((r) => ({ t: Date.parse(r.ts), value: Number(r.equity) })).filter((d) => d.t);
+  const clock = (t) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const pos = b.positions || [], rest = b.resting || [], trades = (P.trades || []).slice().reverse();
+  const unreal = pos.reduce((a, p) => a + p.count * ((p.mark ?? p.cost) - p.cost), 0);
+  const th = "th", tdr = "td whitespace-nowrap pl-3 text-right";
+  return (
+    <Panel className={className} title="The simulated book" aside={<span className="text-[13px] text-faint">real exchange prices, no order sent anywhere</span>}>
+      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <Headline value={money(b.equity)}>
+            <span className={"text-[14px] font-medium " + (b.pnl > 0 ? "text-up" : b.pnl < 0 ? "text-down" : "text-muted")}>{signed(b.pnl || 0)} on ${Math.round(b.start).toLocaleString()}</span>
+          </Headline>
+          {data.length > 1
+            ? <Series data={data} id="g-paper" height={200} yWidth={64} baseline={b.start} fmt={(v) => "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 })} title={(p) => clock(p.t)} xFmt={clock} />
+            : <Empty h={190}>The equity line starts with the second cycle.</Empty>}
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-[14px]">
+            {[["Cash", money(b.cash)], ["Open positions, unrealized", signed(unreal)], ["Settled so far", signed(b.realized || 0)], ["Fills", String(b.fills || 0)], ["Cycles run", String(b.cycles || 0)], ["Started", b.since ? ago(isoSec(b.since)) : "–"]].map(([l, v]) => (
+              <div key={l} className="flex items-baseline justify-between gap-3 border-b border-line/60 pb-1.5"><dt className="text-muted">{l}</dt><dd className="font-medium text-ink">{v}</dd></div>))}
+          </dl>
+        </div>
+        <div className="min-w-0 lg:col-span-7">
+          <h3 className="mb-2 text-[14.5px] font-semibold">Bids resting now{b.blackout ? " (pulled for the inventory report)" : ""}</h3>
+          {rest.length ? (
+            <div className="overflow-x-auto"><table className="w-full border-collapse text-[14px]">
+              <caption className="sr-only">Paper bids currently resting</caption>
+              <thead><tr><th scope="col" className={th}>Market</th><th scope="col" className={th}>Side</th><th scope="col" className={th + " pl-3 !text-right"}>Bid</th><th scope="col" className={th + " pl-3 !text-right"}>Fair</th><th scope="col" className={th + " hidden pl-3 !text-right sm:table-cell"}>Market now</th><th scope="col" className={th + " hidden pl-5 md:table-cell"}>If filled</th></tr></thead>
+              <tbody>{rest.map((q) => { const mk = market(q.ticker); return (
+                <tr key={q.ticker + q.side}>
+                  <td className="td pr-3 text-ink">{mk.u} {mk.text}<span className="ml-2 whitespace-nowrap text-[12.5px] text-faint">{mk.date}</span></td>
+                  <td className="td whitespace-nowrap pr-3 text-muted">{q.count} {q.side}</td>
+                  <td className={tdr + " font-medium text-data"}>{cents(q.price)}</td>
+                  <td className={tdr + " text-muted"}>{cents1(q.fair)}</td>
+                  <td className={tdr + " hidden text-muted sm:table-cell"}>{cents(q.book_bid)} / {cents(q.book_ask)}</td>
+                  <td className="td hidden pl-5 text-muted md:table-cell">{DIRW[q.dir] ?? "–"}</td>
+                </tr>); })}</tbody>
+            </table></div>
+          ) : <p className="note">{b.blackout ? "No bids rest through a scheduled report." : "No bids chosen this cycle."}</p>}
+
+          <h3 className="mb-2 mt-6 text-[14.5px] font-semibold">Positions held</h3>
+          {pos.length ? (
+            <div className="overflow-x-auto"><table className="w-full border-collapse text-[14px]">
+              <caption className="sr-only">Paper positions with what was paid and the current value</caption>
+              <thead><tr><th scope="col" className={th}>Market</th><th scope="col" className={th}>Side</th><th scope="col" className={th + " pl-3 !text-right"}>Paid</th><th scope="col" className={th + " pl-3 !text-right"}>Worth now</th><th scope="col" className={th + " pl-3 !text-right"}>Gain</th></tr></thead>
+              <tbody>{pos.map((p) => { const mk = market(p.ticker), g = p.count * ((p.mark ?? p.cost) - p.cost); return (
+                <tr key={p.ticker + p.side}>
+                  <td className="td pr-3 text-ink">{mk.u} {mk.text}<span className="ml-2 whitespace-nowrap text-[12.5px] text-faint">{mk.date}</span></td>
+                  <td className="td whitespace-nowrap pr-3 text-muted">{p.count} {p.side}</td>
+                  <td className={tdr + " text-muted"}>{cents1(p.cost)}</td>
+                  <td className={tdr + " text-ink"}>{cents1(p.mark ?? p.cost)}</td>
+                  <td className={tdr + " font-medium " + (g > 0.005 ? "text-up" : g < -0.005 ? "text-down" : "text-muted")}>{signed(g)}</td>
+                </tr>); })}</tbody>
+            </table></div>
+          ) : <p className="note">Nothing held yet. A bid fills when the real market's ask comes down to it.</p>}
+
+          {trades.length > 0 && (<>
+            <h3 className="mb-2 mt-6 text-[14.5px] font-semibold">Paper trades, newest first</h3>
+            <ul className="max-h-[220px] space-y-1.5 overflow-auto text-[14px]">
+              {trades.slice(0, 30).map((t, i) => { const mk = market(t.ticker); return (
+                <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-line/60 pb-1.5">
+                  <span><span className="font-medium text-ink">{t.kind === "settled" ? "Settled" : t.kind === "maker fill" ? "Bid filled" : "Bought"}</span>{" "}
+                    <span className="text-muted">{t.count} {t.side}, {mk.u} {mk.text} {mk.date}, {t.kind === "settled" ? "paid $" + t.price.toFixed(0) + " each" : "at " + cents(t.price)}</span>
+                    {t.pnl != null && <span className={"ml-2 font-medium " + (t.pnl > 0 ? "text-up" : "text-down")}>{signed(t.pnl)}</span>}</span>
+                  <span className="text-[12.5px] text-faint">{ago(isoSec(t.ts))}</span>
+                </li>); })}
+            </ul></>)}
+        </div>
+      </div>
+      <p className="note mt-4 max-w-[86ch]">
+        $1,000 of pretend cash trading the bot's own quotes and signals against the real Kalshi book. A bid only counts as filled when the real market's ask has come down to it while the quote was still alive, and makers pay no fee.
+        Fills are checked once a cycle, so anything that happens and reverses inside a cycle is missed.
+      </p>
+    </Panel>
   );
 }

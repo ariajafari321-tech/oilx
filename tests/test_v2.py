@@ -365,3 +365,72 @@ def test_flat_topped_range_strip_is_not_called_stale():
     assert kalshi._strip_is_stale(bk, 86.5, 0.415, T_YEARS, 0.1)      # a real mismatch still trips it
     c = kalshi.maker_quotes({"KXWTIW": bk}, 81.13, 0.415, **V2)
     assert c and all(q["fair_src"] == "strip" and 0.05 <= q["fair"] for q in c if q["side"] == "yes")
+
+
+# ---------------------------------------------------------------- the simulated book
+
+def _pb_cand(ticker, side, d, price, fair, bid, ask, close="2026-10-20T18:30:00Z"):
+    return {"ticker": ticker, "side": side, "price": price, "fair": fair, "book_bid": bid,
+            "book_ask": ask, "oi": 900.0, "underlying": "WTI", "strip": "KXWTI A", "dir": d,
+            "margin": 0.02, "max_depth": 0.06, "close_time": close, "life_min": 25, "gen": 2,
+            "fair_src": "strip"}
+
+
+def test_paper_book_fills_marks_and_settles(tmp_path):
+    from oilx import paperbook
+    T = "KXWTI-26OCT2014-T94.00"
+    mk_ = lambda yb, ya: [{"ticker": T, "yes_bid": yb, "yes_ask": ya, "close_time": CLOSE}]
+    cand = [_pb_cand(T, "yes", 1, 0.40, 0.43, 0.40, 0.44)]
+    kw = dict(paper={"start_cash": 1000.0, "contracts_per_order": 5}, maker={})
+    # cycle 1: a bid rests, nothing else happens
+    b = paperbook.step(tmp_path, cand, [], mk_(0.40, 0.44), now=NOW, **kw)
+    assert b["equity"] == 1000.0 and len(b["resting"]) == 1 and b["resting"][0]["price"] == 0.41
+    # cycle 2, 20 minutes on: the real ask came down through the bid -> filled at the bid
+    b = paperbook.step(tmp_path, [], [], mk_(0.36, 0.40), now=NOW + 1200, **kw)
+    assert b["fills"] == 1 and b["open_contracts"] == 5
+    assert b["cash"] == pytest.approx(1000 - 5 * 0.41)
+    assert b["positions"][0]["mark"] == pytest.approx(0.38)             # marked at the mid
+    assert b["equity"] == pytest.approx(1000 - 5 * 0.41 + 5 * 0.38)     # down 15c: adverse selection, visible
+    assert b["new_trades"][0]["kind"] == "maker fill" and b["new_trades"][0]["age_min"] == 20.0
+    # a held market is never re-quoted
+    b = paperbook.step(tmp_path, cand, [], mk_(0.36, 0.40), now=NOW + 2400, **kw)
+    assert b["resting"] == [] and b["fills"] == 1
+    # after the close the exchange reports YES: each contract pays $1
+    after = pd.Timestamp(CLOSE).timestamp() + 60
+    b = paperbook.step(tmp_path, [], [], [], now=after, results_fn=lambda t: "yes", **kw)
+    assert b["positions"] == [] and b["settled"] == 1
+    assert b["realized"] == pytest.approx(5 * (1 - 0.41)) and b["equity"] == pytest.approx(1000 + 5 * 0.59)
+    rows = (tmp_path / "paper_equity.csv").read_text().strip().splitlines()
+    assert len(rows) == 5 and rows[0].startswith("ts,equity")
+
+
+def test_paper_book_ignores_stale_quotes_and_takes_clean_signals(tmp_path):
+    from oilx import paperbook
+    T = "KXWTI-26OCT2014-T94.00"
+    book = [{"ticker": T, "yes_bid": 0.30, "yes_ask": 0.34, "close_time": CLOSE}]
+    kw = dict(paper={"start_cash": 100.0, "contracts_per_order": 5, "probe_contracts": 2}, maker={})
+    paperbook.step(tmp_path, [_pb_cand(T, "yes", 1, 0.40, 0.43, 0.40, 0.44)], [], book, now=NOW, **kw)
+    # the next cycle is a day late: the quote had expired, so the lower ask fills nothing
+    b = paperbook.step(tmp_path, [], [], book, now=NOW + 86400 / 2, **kw)
+    assert b["fills"] == 0 and b["positions"] == []
+    sig = lambda t, tier, flags="": {"ticker": t, "side": "no", "price": 0.60, "fee": 0.02, "model_p": 0.70,
+                                     "tier": tier, "flags": flags, "close_time": CLOSE, "underlying": "WTI"}
+    b = paperbook.step(tmp_path, [], [sig("A-T1", "main"), sig("A-T2", "probe"), sig("A-T3", "main", "wing")],
+                       [], now=NOW + 50000, **kw)
+    held = {p["ticker"]: p for p in b["positions"]}
+    assert set(held) == {"A-T1", "A-T2"}                       # the flagged one is never bought
+    assert held["A-T1"]["count"] == 5 and held["A-T2"]["count"] == 2
+    assert held["A-T1"]["cost"] == pytest.approx(0.62)         # the ask plus the taker fee
+    assert b["cash"] == pytest.approx(100 - 7 * 0.62)
+
+
+def test_fit_never_outbids_the_market_by_more_than_a_cent():
+    strip = strip_from(94.0, 0.6, np.arange(88, 101, 1.0), spread=0.06)
+    # one strike quoted far too low by the market: the fit says it is worth much more
+    for m in strip:
+        if m["floor_strike"] == 94.0:
+            m["yes_bid"], m["yes_ask"] = 0.30, 0.36
+    c = kalshi.maker_quotes({"KXWTI": strip}, 94.0, 0.6, **V2)
+    q = [x for x in c if x["ticker"].endswith("T94.00") and x["side"] == "yes"]
+    assert q and q[0]["fair"] > 0.40 and q[0]["price"] == 0.31     # best bid + 1c, not fair - margin
+    assert all(x["price"] <= x["book_bid"] + 0.01 + 1e-9 for x in kalshi.select_quotes(c, {}, max_net=1e9, max_quotes=50))

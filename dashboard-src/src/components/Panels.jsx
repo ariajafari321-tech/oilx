@@ -60,7 +60,7 @@ export function SignalCenter({ S, className }) {
                 <div className="text-ink">{SIG_NAME[k] || k}</div>
                 <div className="hidden text-[12.5px] text-faint xl:block">{SIG_HINT[k]}</div>
               </td>
-              <td className={"td text-right font-medium " + tone(v)}>{signed(v)}</td>
+              <td className={"td whitespace-nowrap pl-3 text-right font-medium " + tone(v)}>{signed(v)}</td>
               <td className="td hidden pl-4 text-right text-muted sm:table-cell">{w[k] != null ? Math.round(w[k] * 100) + "%" : "–"}</td>
               <td className="td pl-4"><Diverge v={c[k] ?? v} scale={c[k] != null ? maxPull : 1} /></td>
             </tr>
@@ -96,15 +96,15 @@ function Book({ S }) {
             return (
               <tr key={r.k}>
                 <td className="td pr-3 text-ink">${r.k.toFixed(2)}</td>
-                <td className="td pl-3 text-right text-ink">{cents(r.bid)}</td>
-                <td className="td pl-3 text-right text-ink">{cents(r.ask)}</td>
-                <td className="td pl-3 text-right text-data">{cents1(ref)}</td>
+                <td className="td whitespace-nowrap pl-3 text-right text-ink">{cents(r.bid)}</td>
+                <td className="td whitespace-nowrap pl-3 text-right text-ink">{cents(r.ask)}</td>
+                <td className="td whitespace-nowrap pl-3 text-right text-data">{cents1(ref)}</td>
                 <td className={"td hidden pl-3 text-right md:table-cell " + (Math.abs(gap) < 0.01 ? "text-faint" : "text-ink")}>{signed(gap * 100, 1)}¢</td>
                 <td className="td relative hidden pl-3 text-right text-muted md:table-cell">
                   <span className="absolute inset-y-1.5 right-0 rounded-sm bg-sunk" style={{ width: (r.oi / maxOi) * 72 + "%" }} aria-hidden="true" />
                   <span className="relative">{Math.round(r.oi).toLocaleString()}</span>
                 </td>
-                <td className="td pl-3 text-right">{q ? <span className="font-medium text-data">{q.side} {cents(q.price)}</span> : <span className="text-faint">–</span>}</td>
+                <td className="td whitespace-nowrap pl-3 text-right">{q ? <span className="font-medium text-data">{q.side} {cents(q.price)}</span> : <span className="text-faint">–</span>}</td>
               </tr>);
           })}
         </tbody>
@@ -136,11 +136,11 @@ function Executions({ S }) {
                 <td className="td pr-3"><Tag strong={r.live}>{r.k}</Tag></td>
                 <td className="td pr-3 text-ink">{mk.u} {mk.text}<span className="ml-2 whitespace-nowrap text-[12.5px] text-faint">{mk.date}</span></td>
                 <td className="td pr-3 text-muted">{r.n ? r.n + " " : ""}{r.side}</td>
-                <td className="td pl-3 text-right font-medium text-ink">{cents(r.px)}</td>
-                <td className="td pl-3 text-right text-muted">{r.fair ? cents1(r.fair) : "–"}</td>
+                <td className="td whitespace-nowrap pl-3 text-right font-medium text-ink">{cents(r.px)}</td>
+                <td className="td whitespace-nowrap pl-3 text-right text-muted">{r.fair ? cents1(r.fair) : "–"}</td>
                 <td className="td hidden pl-3 text-right text-muted md:table-cell">{edge != null ? (edge * 100).toFixed(1) + "¢" : "–"}</td>
                 <td className="td hidden pl-6 pr-3 text-muted md:table-cell">{r.dir != null ? DIR[r.dir] : r.age != null ? "quote was " + Math.round(r.age) + "m old" : "–"}</td>
-                <td className="td pl-3 text-right text-faint">{r.when ? ago(isoSec(r.when)) : "now"}</td>
+                <td className="td whitespace-nowrap pl-3 text-right text-faint">{r.when ? ago(isoSec(r.when)) : "now"}</td>
               </tr>);
           })}
         </tbody>
@@ -216,14 +216,14 @@ export function Scoreboard({ S, className }) {
         <caption className="sr-only">Settled results by kind of trade</caption>
         <thead><tr><TH>Kind</TH><TH right>Settled</TH><TH right wide>Separate days</TH><TH right wide>Won</TH><TH right>Average a contract</TH></tr></thead>
         <tbody>
-          {!k.tiers.maker_v2 && <tr><td className="td pr-3"><div className="text-ink">{TIER.maker_v2[0]}</div><div className="text-[12.5px] text-faint">{TIER.maker_v2[1]}</div></td><td className="td pl-3 text-right text-faint" colSpan={4}>nothing settled yet</td></tr>}
+          {!k.tiers.maker_v2 && <tr><td className="td pr-3"><div className="text-ink">{TIER.maker_v2[0]}</div><div className="text-[12.5px] text-faint">{TIER.maker_v2[1]}</div></td><td className="td whitespace-nowrap pl-3 text-right text-faint" colSpan={4}>nothing settled yet</td></tr>}
           {order.map((t) => { const r = k.tiers[t]; return (
             <tr key={t}>
               <td className="td pr-3"><div className="text-ink">{TIER[t][0]}</div><div className="text-[12.5px] text-faint">{TIER[t][1]}</div></td>
-              <td className="td pl-3 text-right text-ink">{r.n}</td>
+              <td className="td whitespace-nowrap pl-3 text-right text-ink">{r.n}</td>
               <td className="td hidden pl-3 text-right text-muted md:table-cell">{r.events}</td>
               <td className="td hidden pl-3 text-right text-muted md:table-cell">{Math.round((r.wins / r.n) * 100)}%</td>
-              <td className={"td pl-3 text-right font-medium " + tone(r.mean, 0.005)}>{signed(r.mean * 100, 1)}¢</td>
+              <td className={"td whitespace-nowrap pl-3 text-right font-medium " + tone(r.mean, 0.005)}>{signed(r.mean * 100, 1)}¢</td>
             </tr>); })}
         </tbody>
       </table>
@@ -250,8 +250,8 @@ export function StripVols({ S, className }) {
           {fits.map(([key, f]) => (
             <tr key={key}>
               <td className="td pr-3 text-ink">{NAME[key.split(" ")[0]] || key.split(" ")[0]}</td>
-              <td className="td pl-3 text-right text-muted">{settles(f.t_hours)}</td>
-              <td className="td pl-3 text-right font-medium text-ink">{f.sigma ? Math.round(f.sigma * 100) + "%" : "–"}</td>
+              <td className="td whitespace-nowrap pl-3 text-right text-muted">{settles(f.t_hours)}</td>
+              <td className="td whitespace-nowrap pl-3 text-right font-medium text-ink">{f.sigma ? Math.round(f.sigma * 100) + "%" : "–"}</td>
               <td className="td hidden pl-3 text-right text-muted md:table-cell">{(f.rmse * 100).toFixed(1)}¢</td>
             </tr>))}
         </tbody>
@@ -267,32 +267,37 @@ export function Bench({ S, className }) {
   const b = S.bench;
   if (!b?.rows?.length) return <Panel className={className} title="Strategies tested"><p className="note">The table appears after the first daily run of the bench.</p></Panel>;
   const mx = Math.max(0.5, ...b.rows.flatMap((r) => [Math.abs(r.first_half), Math.abs(r.second_half)]));
-  const splitYear = String(b.split).slice(0, 4);
+  const y0 = String(b.start).slice(2, 4), y1 = String(b.split).slice(2, 4);
+  const badge = (r) => <span className={"inline-block whitespace-nowrap rounded px-1.5 py-px text-[12.5px] font-medium " + STATUS[r.status][1]}>{STATUS[r.status][0]}</span>;
   return (
     <Panel className={className} title="Strategies tested" aside={<span className="text-[13px] text-faint">standalone Sharpe, before costs</span>}>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-[14px]">
-          <caption className="sr-only">Every traded signal and every well-known candidate strategy, graded on two halves of history</caption>
-          <thead><tr>
-            <TH>Strategy</TH><TH>Status</TH>
-            <th scope="col" className="th w-[17%] pl-3">{String(b.start).slice(0, 4)} to {splitYear}</th>
-            <th scope="col" className="th w-[17%] pl-3">{splitYear} to now</th>
-            <TH right>Whole period</TH>
-          </tr></thead>
-          <tbody>
-            {b.rows.map((r) => (
-              <tr key={r.name}>
-                <td className="td pr-3"><div className="text-ink">{r.label}</div><div className="max-w-[46ch] text-[12.5px] text-faint">{r.blurb}{r.why && r.status !== "trading" ? " Verdict: " + r.why + "." : ""}</div></td>
-                <td className="td pr-3 align-top"><span className={"inline-block whitespace-nowrap rounded px-1.5 py-px text-[12.5px] font-medium " + STATUS[r.status][1]}>{STATUS[r.status][0]}</span></td>
-                {[r.first_half, r.second_half].map((v, i) => (
-                  <td key={i} className="td pl-3 align-top"><div className="flex items-center gap-2"><span className="flex-1"><Diverge v={v} scale={mx} /></span><span className={"w-11 text-right " + tone(v)}>{signed(v)}</span></div></td>))}
-                <td className={"td pl-3 text-right align-top font-medium " + tone(r.sharpe)}>{signed(r.sharpe)}</td>
-              </tr>))}
-          </tbody>
-        </table>
-      </div>
+      <table className="w-full table-fixed border-collapse text-[14px]">
+        <caption className="sr-only">Every traded signal and every well-known candidate strategy, graded on two halves of history</caption>
+        <colgroup><col /><col className="hidden w-[150px] lg:table-column" /><col className="w-[58px] sm:w-[150px]" /><col className="w-[58px] sm:w-[150px]" /><col className="w-[52px] sm:w-[70px]" /></colgroup>
+        <thead><tr>
+          <th scope="col" className="th pr-3">Strategy</th>
+          <th scope="col" className="th hidden pr-3 lg:table-cell">Status</th>
+          <th scope="col" className="th pl-2 !text-right sm:!text-left">{"'" + y0}–{"'" + y1}</th>
+          <th scope="col" className="th pl-2 !text-right sm:!text-left">{"'" + y1}–now</th>
+          <th scope="col" className="th pl-2 !text-right">All</th>
+        </tr></thead>
+        <tbody>
+          {b.rows.map((r) => (
+            <tr key={r.name}>
+              <td className="td pr-3">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink">{r.label}<span className="lg:hidden">{badge(r)}</span></div>
+                <div className="mt-0.5 text-[12.5px] text-faint">{r.blurb}{r.why && r.status !== "trading" ? " Verdict: " + r.why + "." : ""}</div>
+              </td>
+              <td className="td hidden pr-3 align-top lg:table-cell">{badge(r)}</td>
+              {[r.first_half, r.second_half].map((v, i) => (
+                <td key={i} className="td pl-2 align-top"><div className="flex items-center justify-end gap-2"><span className="hidden flex-1 sm:block"><Diverge v={v} scale={mx} /></span><span className={"w-11 flex-none text-right " + tone(v)}>{signed(v)}</span></div></td>))}
+              <td className={"td pl-2 text-right align-top font-medium " + tone(r.sharpe)}>{signed(r.sharpe)}</td>
+            </tr>))}
+        </tbody>
+      </table>
       <p className="note mt-3 max-w-[78ch]">
-        The rule, fixed before looking: a strategy trades only if it made money in both halves of history and the combined book is no worse with it.
+        Columns are the two halves of the record ({String(b.start).slice(0, 4)} to {String(b.split).slice(0, 4)}, then to now) and the whole of it.
+        The rule, fixed before looking: a strategy trades only if it made money in both halves and the combined book is no worse with it.
         Carry and value are famous across baskets of commodities; timing one market with them lost money here, so they stay on the bench. The table is regraded as new data arrives.
       </p>
     </Panel>
@@ -319,22 +324,20 @@ export function EquityDesk({ S, className }) {
           </dl>
         </div>
       ) : <p className="note mb-5 max-w-[70ch]"><span className="font-medium text-ink">No pick today.</span> {p.reason}</p>}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] border-collapse text-[14px]">
-          <caption className="sr-only">How each name scores for the current view</caption>
-          <thead><tr><TH>Ticker</TH><TH>Type</TH><TH>Recent scores</TH><th scope="col" className="th w-[30%]">Fit to the view</th><TH right>Score</TH></tr></thead>
-          <tbody>
-            {top.map((r) => (
-              <tr key={r.ticker} title={r.why}>
-                <td className="td pr-3 font-medium text-ink">{r.ticker}</td>
-                <td className="td pr-3 text-muted">{r.bucket}</td>
-                <td className="td pr-3"><Spark values={hist[r.ticker]} /></td>
-                <td className="td pr-3"><Diverge v={r.score} scale={mx} /></td>
-                <td className={"td pl-3 text-right font-medium " + tone(r.score)}>{signed(r.score)}</td>
-              </tr>))}
-          </tbody>
-        </table>
-      </div>
+      <table className="w-full border-collapse text-[14px]">
+        <caption className="sr-only">How each name scores for the current view</caption>
+        <thead><tr><TH>Ticker</TH><th scope="col" className="th hidden pr-3 sm:table-cell">Type</th><TH>Recent scores</TH><th scope="col" className="th w-[30%]">Fit to the view</th><TH right>Score</TH></tr></thead>
+        <tbody>
+          {top.map((r) => (
+            <tr key={r.ticker} title={r.why}>
+              <td className="td pr-3 font-medium text-ink">{r.ticker}<div className="text-[12.5px] font-normal text-faint sm:hidden">{r.bucket}</div></td>
+              <td className="td hidden pr-3 text-muted sm:table-cell">{r.bucket}</td>
+              <td className="td pr-3"><Spark values={hist[r.ticker]} /></td>
+              <td className="td pr-3"><Diverge v={r.score} scale={mx} /></td>
+              <td className={"td whitespace-nowrap pl-3 text-right font-medium " + tone(r.score)}>{signed(r.score)}</td>
+            </tr>))}
+        </tbody>
+      </table>
     </Panel>
   );
 }

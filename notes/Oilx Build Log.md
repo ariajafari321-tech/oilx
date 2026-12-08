@@ -95,7 +95,27 @@ palette where blue is the bot's ink and the single warm colour only ever means "
 this", light and dark themes, and a two-day ruler with a tick for every cycle that
 actually ran - the scheduler problem would have been visible on day one.
 
-102 tests (22 new).
+**Later the same night: the simulated book, and what the live book taught in one look.**
+Asked to see it trade, I gave the bot a paper account (`oilx/paperbook.py`, `[kalshi.paper]`):
+$1,000 of pretend cash, the same candidates and signals, judged against the REAL
+exchange's book - fills when the real ask comes down to a live bid, takes at the displayed
+ask plus the fee, marks at the mid, settlement at $1 or $0. Nothing is sent anywhere. The
+demo account stays for plumbing; this is the scoreboard. It runs inside `kalshi-scan`
+every cycle and has its own panel on the dashboard.
+
+The first run on the live book (pulled through the laptop's browser at 1:20am) changed
+three things before a single fill:
+- The Brent strips fit at 2c of error, not 0.3c: lumpy books, and tail strikes "quoted"
+  2c bid / 7c ask. One bid came out 3c ABOVE the best bid because the curve said so.
+  Now a tail quote must be tight against its own value to enter the fit, fit error
+  beyond half a cent is added to the margin, and no bid may ever sit more than 1c
+  above the market's best bid. If fair minus margin is well above the bid, the likelier
+  story is that fair is wrong.
+- The fair-value band applies to the side being bought (a NO bid at 85c on a range
+  bucket had slipped through on the YES side's 12c).
+Synthetic strips are smooth; real ones are not. That is why the paper book exists.
+
+105 tests (25 new).
 
 ## 2026-11-10 (midday): the guard that switched the bot off every morning
 

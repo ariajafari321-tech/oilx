@@ -125,6 +125,18 @@ min_edge = 0.03                 # probe tier: [this, main min_edge) after fees
 max_contracts_per_order = 2
 max_orders_per_run = 3
 
+# The simulated book (2026-12-08): a paper account that trades the same candidates and
+# signals against the REAL exchange's prices - cash, positions, marked-to-market equity.
+# No order is sent anywhere. This is the scoreboard that means something: the demo
+# exchange's books are too empty for its fills to say anything about the strategy.
+[kalshi.paper]
+enabled = true
+start_cash = 1000.0
+contracts_per_order = 5
+probe_contracts = 2             # size for the 3-5c "test buy" signals
+max_open_contracts = 100
+take_signals = true             # also buy clean taker signals at the displayed ask + fee
+
 # Maker mode (2026-10-28): instead of only TAKING displayed prices, rest passive bids a
 # margin below fair on liquid strips - the pmx trader study's core finding was that
 # makers earn roughly what takers lose.

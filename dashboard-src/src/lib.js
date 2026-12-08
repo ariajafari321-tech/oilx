@@ -48,12 +48,15 @@ export function useBotState() {
   load.current = async () => {
     let got = onThisComputer ? await grab("api/state") : null;
     let isLive = !!got;
-    if (!got) got = await grab("state.json?" + Date.now());
+    if (!got) got = await grab("state.json?" + Date.now());   // the query string defeats the host's page cache
+    if (!got) got = await grab("state.json");
+    if (!got && window.__OILX_STATE__) got = window.__OILX_STATE__;   // a page published with its state inside it
     if (got && !got.error) {
       setState(got); setLive(isLive); setFailed(false); setLastGood(Date.now());
     } else setFailed(true);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => load.current(), isLive ? 10000 : 60000);
+    // a live paper session republishes every few minutes: check often enough to feel live
+    timer.current = setTimeout(() => load.current(), isLive ? 10000 : got?.mode === "sim" ? 15000 : 60000);
   };
   useEffect(() => {
     const t = setTimeout(() => load.current(), 900); // let the boot sequence breathe once
@@ -106,6 +109,11 @@ export function deriveStatus(S) {
   const nMk = h?.series ? Object.values(h.series).reduce((a, s) => a + s.markets, 0) : 0;
   const staged = h?.maker ? h.maker.staged : 0;
   const sig = h?.signals ? h.signals.main + h.signals.probe : 0;
+  if (S.mode === "sim" && S.paper?.book) {
+    const b = S.paper.book, n = (b.resting || []).length;
+    return { word: "Paper session", tone: "bull", line: "The simulated book is trading on live Kalshi prices: " + n + (n === 1 ? " bid" : " bids") + " resting, "
+      + (b.open_contracts || 0) + " contracts held, " + (b.fills || 0) + (b.fills === 1 ? " fill" : " fills") + " so far." };
+  }
   if (S.killed) return { word: "Stopped", tone: "bear", line: "The kill switch is on. Nothing trades until you resume." };
   if (!h) return { word: "Waiting", tone: "idle", line: "No cycle has reported in yet." };
   if (h.schema_suspect) return { word: "Blind", tone: "bear", line: "Market data is arriving in a shape the parser can't read. Any “no signals” right now means nothing." };
@@ -137,7 +145,8 @@ export function deriveChecks(S) {
     add("Data format", h.schema_suspect ? "bad" : mk ? "good" : "idle",
       h.schema_suspect ? "Markets look empty: the exchange changed its field names again." : "Quotes and open interest parse correctly.");
     const stand = Object.values(h.sources || {}).filter((v) => /unavailable/.test(v)), ne = (h.network_errors || []).length;
-    if (stand.length) add("Price feed", "warn", "The live quote source didn't answer, so this cycle used a stand-in: " + stand[0].replace(" (live quote unavailable)", "") + ".");
+    if (S.mode === "sim") add("Price feed", "good", "Priced off the live Kalshi book itself; no outside quote is needed for a paper session.");
+    else if (stand.length) add("Price feed", "warn", "The live quote source didn't answer, so this cycle used a stand-in: " + stand[0].replace(" (live quote unavailable)", "") + ".");
     else add("Price feed", ne ? "warn" : "good", ne ? ne + " request" + (ne > 1 ? "s" : "") + " failed last cycle (" + h.network_errors[0] + ")." : "Live WTI, Brent and volatility quotes all arrived.");
     for (const [nm, fc] of Object.entries(h.fwd_check || {})) {
       // newer bots report the gap in percent; older snapshots reported it in sd
@@ -160,8 +169,9 @@ export function deriveChecks(S) {
       ? "The reports behind the five signals were last refreshed " + S.signal_asof + ", so the signals are reading old data."
       : "Data through " + S.signal_asof + ".");
   } else if (S.signal_error) add("Signal inputs", "bad", S.signal_error);
+  if (S.paper?.book) add("Paper book", "good", "Equity " + money(S.paper.book.equity) + " after " + (S.paper.book.cycles || 0) + " cycles on real prices.");
   const d = S.demo || {};
-  add("Practice account", d.error ? "bad" : "good", d.error
+  if (S.mode !== "sim") add("Practice account", d.error ? "bad" : "good", d.error
     ? S.creds && (S.creds.key_id !== "present" || S.creds.private_key !== "present")
       ? "GitHub isn't handing the bot its keys: KALSHI_DEMO_KEY_ID is " + S.creds.key_id + ", KALSHI_DEMO_PRIVATE_KEY is " + S.creds.private_key + ". They must be repository secrets (not variables) with exactly those names."
       : /credentials not found/.test(d.error) ? "The exchange keys aren't set where this bot runs, so it can read markets but can't place orders." : "Couldn't sign in: " + String(d.error).slice(0, 110)

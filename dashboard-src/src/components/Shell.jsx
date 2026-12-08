@@ -44,7 +44,7 @@ function Wordmark() {
   return (
     <span className="inline-flex items-baseline gap-2">
       <span className="text-[19px] font-bold" style={{ fontStretch: "76%", letterSpacing: "0.01em" }}>OILx</span>
-      <span className="text-[14px] text-muted">control room</span>
+      <span className="hidden text-[14px] text-muted sm:inline">control room</span>
     </span>
   );
 }
@@ -52,7 +52,8 @@ function Wordmark() {
 /* ---------- top bar ---------- */
 export function Header({ S, status, live }) {
   const d = S.demo || {};
-  const bal = d.balance ?? d.last_known_balance;
+  const sim = S.mode === "sim" && S.paper?.book;
+  const bal = sim ? S.paper.book.equity : d.balance ?? d.last_known_balance;
   const tone = TONE[status.tone];
   const h = S.health;
   const [theme, toggle] = useTheme();
@@ -63,13 +64,13 @@ export function Header({ S, status, live }) {
         <div className="flex min-w-0 items-center gap-2.5" role="status" aria-label="Bot status">
           <span className={"h-2 w-2 flex-none rounded-full " + tone.bg} aria-hidden="true" />
           <span className={"text-[14px] font-medium " + tone.text}>{status.word}</span>
-          <span className="hidden truncate text-[13.5px] text-muted sm:inline">
-            last cycle {h ? ago(isoSec(h.ts)) : "not yet"}, {live ? "on this computer" : "in the cloud"}
+          <span className="hidden truncate text-[13.5px] text-muted md:inline">
+            last cycle {h ? ago(isoSec(h.ts)) : "not yet"}, {live ? "on this computer" : S.mode === "sim" ? "live paper session" : "in the cloud"}
           </span>
         </div>
         <div className="ml-auto flex items-center gap-4">
           <div className="text-right leading-tight">
-            <div className="text-[12.5px] text-muted">Practice balance{d.balance == null && bal != null ? ", last known" : ""}</div>
+            <div className="text-[12.5px] text-muted">{sim ? "Paper book equity" : "Practice balance" + (d.balance == null && bal != null ? ", last known" : "")}</div>
             <div className="fig text-[20px]">{bal == null ? "–" : money(bal)}</div>
           </div>
           <button type="button" onClick={toggle} className="grid h-9 w-9 place-items-center rounded-md border border-line text-muted transition-colors hover:border-faint hover:text-ink"
@@ -84,29 +85,35 @@ export function Header({ S, status, live }) {
 
 /* ---------- when the bot actually ran: one tick per cycle over two days ---------- */
 function Heartbeat({ S }) {
-  const HOURS = 48, now = Date.now() / 1000, t0 = now - HOURS * 3600;
+  // a paper session is minutes old: its ruler covers two hours, the bot's covers two days
+  const sim = S.mode === "sim";
+  const SPAN = (sim ? 2 : 48) * 3600, quiet = (sim ? 12 : QUIET_MIN) * 60;
+  const now = Date.now() / 1000, t0 = now - SPAN;
   const beats = (S.health_log || []).map((r) => ({ t: isoSec(r.ts), ok: r.ok !== false && !r.schema_suspect })).filter((b) => b.t >= t0).sort((a, b) => a.t - b.t);
-  const x = (t) => ((t - t0) / (HOURS * 3600)) * 100;
-  // any stretch longer than QUIET_MIN with no cycle is a gap worth seeing
-  const edges = [t0, ...beats.map((b) => b.t), now], gaps = [];
-  for (let i = 1; i < edges.length; i++) if (edges[i] - edges[i - 1] > QUIET_MIN * 60) gaps.push([edges[i - 1], edges[i]]);
+  const x = (t) => ((t - t0) / SPAN) * 100;
+  // any stretch longer than `quiet` with no cycle is a gap worth seeing (a session's
+  // ruler only starts counting at its first cycle)
+  const edges = [sim && beats.length ? beats[0].t : t0, ...beats.map((b) => b.t), now], gaps = [];
+  for (let i = 1; i < edges.length; i++) if (edges[i] - edges[i - 1] > quiet) gaps.push([edges[i - 1], edges[i]]);
   const longest = gaps.reduce((a, g) => Math.max(a, g[1] - g[0]), 0);
+  const dur = (sec) => (sec >= 5400 ? Math.round(sec / 3600) + "h" : Math.round(sec / 60) + "m");
+  const marks = sim ? [[120, "2h ago"], [90, "90m"], [60, "1h"], [30, "30m"]] : [[2880, "48h ago"], [2160, "36h"], [1440, "24h"], [720, "12h"]];
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-4 text-[13.5px]">
-        <span className="font-medium text-ink">Cycles in the last two days</span>
+        <span className="font-medium text-ink">{sim ? "Cycles this session" : "Cycles in the last two days"}</span>
         <span className="text-muted">
-          {beats.length} ran{gaps.length ? <>, <span className="text-attn">longest silence {Math.round(longest / 3600)}h</span></> : ", none skipped"}
+          {beats.length} ran{gaps.length ? <>, <span className="text-attn">longest silence {dur(longest)}</span></> : ", none skipped"}
         </span>
       </div>
       <div className="relative h-7 overflow-hidden rounded bg-sunk" role="img"
-        aria-label={`${beats.length} cycles ran in the last 48 hours` + (gaps.length ? `, with ${gaps.length} silent stretches, the longest about ${Math.round(longest / 3600)} hours` : "")}>
+        aria-label={`${beats.length} cycles ran` + (gaps.length ? `, with ${gaps.length} silent stretches, the longest about ${dur(longest)}` : ", none skipped")}>
         {gaps.map(([a, b], i) => <span key={i} className="absolute inset-y-0 bg-attn/[0.13]" style={{ left: x(a) + "%", width: x(b) - x(a) + "%" }} />)}
         {beats.map((b, i) => <span key={i} className={"absolute inset-y-1 w-[2px] rounded-full " + (b.ok ? "bg-data" : "bg-down")} style={{ left: `min(calc(${x(b.t)}% - 1px), calc(100% - 2px))` }} />)}
       </div>
-      <div className="relative mt-1 h-4 text-[12px] text-faint" aria-hidden="true">
-        {[48, 36, 24, 12].map((hh) => <span key={hh} className="absolute -translate-x-1/2" style={{ left: ((HOURS - hh) / HOURS) * 100 + "%" }}>{hh}h ago</span>)}
-        <span className="absolute right-0">now</span>
+      <div className="mt-1 flex justify-between text-[12px] text-faint" aria-hidden="true">
+        {marks.map(([, label]) => <span key={label}>{label}</span>)}
+        <span>now</span>
       </div>
     </div>
   );
@@ -139,6 +146,7 @@ export function Now({ S, status }) {
   const pnl = S.daily_pnl;
   const wti = S.cl_live ?? S.cl_last;
   const shown = open ? checks : bad;
+  const pb = S.paper?.book;
   return (
     <section aria-label="Right now" className="rounded-xl border border-line bg-surface p-5 sm:p-7">
       <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -165,8 +173,10 @@ export function Now({ S, status }) {
         </div>
         <div className="flex flex-col justify-between gap-6">
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-            <Fact label="Today" value={pnl == null ? "–" : signed(pnl)} hint="practice dollars" tone={pnl > 0 ? "text-up" : pnl < 0 ? "text-down" : ""} />
-            <Fact label="Contracts held" value={String(held)} hint={(S.resting || []).length + " quotes resting"} />
+            {pb ? <Fact label="Paper book" value={signed(pb.pnl || 0)} hint={"of $" + Math.round(pb.start).toLocaleString() + ", real prices"} tone={pb.pnl > 0 ? "text-up" : pb.pnl < 0 ? "text-down" : ""} />
+              : <Fact label="Today" value={pnl == null ? "–" : signed(pnl)} hint="practice dollars" tone={pnl > 0 ? "text-up" : pnl < 0 ? "text-down" : ""} />}
+            {pb ? <Fact label="Paper contracts" value={String(pb.open_contracts || 0)} hint={(pb.resting || []).length + " bids resting"} />
+              : <Fact label="Contracts held" value={String(held)} hint={(S.resting || []).length + " quotes resting"} />}
             <Fact label="WTI" value={wti ? "$" + wti.toFixed(2) : "–"} hint={S.cl_live ? "at the last cycle" : S.raw_asof ? "close of " + S.raw_asof : ""} />
             <Fact label="Signal lean" value={S.score == null ? "–" : signed(S.score)} hint={S.score == null ? "" : Math.abs(S.score) < 0.1 ? "no real lean" : S.score > 0 ? "bullish" : "bearish"} />
             <Fact label="Oil volatility" value={S.ovx_live || S.ovx ? Math.round(S.ovx_live || S.ovx) + "%" : "–"} hint="OVX, a year" />
@@ -189,7 +199,7 @@ export function RoomNav({ rooms, room, setRoom }) {
     e.preventDefault(); setRoom(rooms[j].id); refs.current[rooms[j].id]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Sections" onKeyDown={onKey} className="-mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+    <div role="tablist" aria-label="Sections" onKeyDown={onKey} className="flex flex-wrap gap-x-1">
       {rooms.map((r) => {
         const on = r.id === room;
         return (

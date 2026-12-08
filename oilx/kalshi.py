@@ -419,6 +419,10 @@ def fit_strip(strip: list[dict], t_years: float, *, max_spread: float = 0.10,
         mid = (yb + ya) / 2
         if yb <= 0 or ya >= 1 or ya - yb > max_spread or not 0.04 <= mid <= 0.96:
             continue
+        # a 5c-wide quote on a 4c contract is a placeholder, not a price: in the tails
+        # the spread has to be small against the contract's own value to count
+        if ya - yb > max(0.03, 0.5 * min(mid, 1 - mid)):
+            continue
         pts.append((float(m["floor_strike"]), mid, ya - yb))
     if len(pts) >= 4 and max(p[1] for p in pts) - min(p[1] for p in pts) >= 0.25:
         pts.sort()
@@ -708,6 +712,8 @@ def select_quotes(cands: list[dict], inventory: dict[str, float] | None = None, 
         margin = max(c.get("margin", 0.02) + shift, min_margin)
         px = math.floor(round((c["fair"] - margin) * 100, 6)) / 100
         px = min(px, round(c["book_ask"] - 0.01, 2))
+        if c.get("gen", 1) >= 2:
+            px = min(px, math.floor(round((c["book_bid"] + 0.01) * 100, 6)) / 100)   # never outbid the market by more than 1c
         if px < max(c["book_bid"] - c.get("max_depth", 0.06), 0.02) or px > 0.97:
             continue
         out.append({**c, "price": round(px, 2), "inv_shift": round(shift, 4)})
@@ -821,7 +827,9 @@ def maker_quotes(markets_by_series: dict[str, list[dict]], fwd: float, sigma: fl
                     up = _fair_yes(m, fwd_s * math.exp(h), sigma, t_years)
                     dn = _fair_yes(m, fwd_s * math.exp(-h), sigma, t_years)
                     sens = (up - dn) / (2 * h)
-                base = margin + (0.0 if use_fit else model_margin_extra)
+                # a lumpy book fits badly, and a bid is only as good as the fair value
+                # under it: fit error beyond half a cent is added to the margin
+                base = margin + (max(0.0, sf.rmse - 0.005) if use_fit else model_margin_extra)
                 # how far fair can move while the quote rests, in dollars of contract value
                 move = abs(sens) * vol_s * math.sqrt(life_years)
                 mg = max(base, move_sd * move)
@@ -829,8 +837,15 @@ def maker_quotes(markets_by_series: dict[str, list[dict]], fwd: float, sigma: fl
                 n_ok = 0
                 for side, fair, bid, ask, sgn in (("yes", p, yb, ya, 1.0),
                                                   ("no", 1 - p, 1 - ya, 1 - yb, -1.0)):
+                    if use_fit and not (lo_band if side == "yes" else fair_band[0]) <= fair <= fair_band[1]:
+                        continue   # the band applies to the side being bought
                     px = math.floor(round((fair - mg) * 100, 6)) / 100
                     px = min(px, round(ask - 0.01, 2))      # always rests, never crosses
+                    if fit:
+                        # v2: never outbid the market by more than a cent on the strength
+                        # of a fitted or modelled fair value: if fair - margin sits well
+                        # above the best bid, the likelier story is that fair is wrong
+                        px = min(px, math.floor(round((bid + 0.01) * 100, 6)) / 100)
                     # Resting BELOW the current bid is allowed - that is what passive
                     # means: the quote fills when the market trades down to it, and the
                     # margin is the payment for that adverse selection. (v1 required

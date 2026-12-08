@@ -153,7 +153,7 @@ def build_state(cfg: Config, *, mode: str = "local", autotrade: bool | None = No
     out: dict = {"ts": time.time(), "mode": mode, "cycle_running": cycle_running,
                  "killed": (cfg.out_dir / "KILL").exists(),
                  # in cloud mode the scheduler is the workflow itself: on unless killed
-                 "autotrade": autotrade if autotrade is not None else mode == "cloud",
+                 "autotrade": autotrade if autotrade is not None else mode in ("cloud", "sim"),
                  "repo": os.environ.get("GITHUB_REPOSITORY", "")}
 
     if mode == "cloud":
@@ -224,8 +224,20 @@ def build_state(cfg: Config, *, mode: str = "local", autotrade: bool | None = No
         out["cl_live"] = round(float(h["fwd"]["WTI"]), 2)
         out["ovx_live"] = round(float(h.get("sigma", 0)) * 100, 1) or None
 
+    # the simulated book on real prices (oilx/paperbook.py)
+    pb = _read_json(cfg.out_dir / "paper_book.json")
+    if pb:
+        out["paper"] = {"book": pb, "trades": _tail_jsonl(cfg.out_dir / "paper_trades.jsonl", 60)}
+        try:
+            eq = pd.read_csv(cfg.out_dir / "paper_equity.csv").tail(600)
+            out["paper"]["equity"] = eq.to_dict("records")
+        except Exception:
+            out["paper"]["equity"] = []
+
     # demo account
     try:
+        if mode == "sim":   # a paper-only session: no exchange account is involved at all
+            raise RuntimeError("paper session")
         from .kalshi_demo import DemoClient, position_size
         t0 = time.time()
         client = DemoClient(cfg.root / "secrets")
