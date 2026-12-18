@@ -1,19 +1,30 @@
 # The oilx bot, running on GitHub's servers instead of a laptop.
-# No laptop, no campus Wi-Fi: the schedule below is the "auto-trade" switch.
+# No laptop, no campus Wi-Fi.
+#
+# How it keeps going: GitHub's own scheduler skips most timed runs on small free
+# repositories (about five a day arrive out of seventy-two asked for), so the bot
+# does not depend on it. Each run does one cycle, waits 18 minutes, then presses
+# its own "Run workflow" button. The timer below is only a backstop that restarts
+# the chain if a link ever breaks.
+#
+# Start it: Actions -> oilx cycle -> Run workflow (or wait for the next timed run).
+# Stop it:  Actions -> oilx cycle -> "..." -> Disable workflow
+#           (the kill switch in "oilx control" stops trading but leaves the chain running).
 name: oilx cycle
 on:
   schedule:
-        - cron: "7,27,47 * * * *"     # weekends: every six hours
+    - cron: "7,27,47 * * * *"    # backstop only
   workflow_dispatch:             # "Run workflow" button = run a cycle now
 permissions:
   contents: write
-concurrency:
-  group: oilx-state
-  cancel-in-progress: false
+  actions: write                 # lets a run start the next one
 jobs:
   cycle:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:                 # one writer to the bot's state at a time
+      group: oilx-state
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/bot-run
@@ -21,3 +32,25 @@ jobs:
           mode: cycle
           key-id: ${{ secrets.KALSHI_DEMO_KEY_ID }}
           private-key: ${{ secrets.KALSHI_DEMO_PRIVATE_KEY }}
+  next:
+    needs: cycle
+    if: always()                 # a failed cycle must not end the chain
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Wait for the next slot
+        run: sleep 1080
+      - name: Start the next cycle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # If a newer run already exists (the backstop timer or a manual click),
+          # it carries the chain and this one stops, so chains never multiply.
+          newer=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow cycle.yml --limit 30 \
+                    --json databaseId,status \
+                    --jq "[.[] | select(.status != \"completed\" and .databaseId > $GITHUB_RUN_ID)] | length")
+          if [ "${newer:-0}" -gt 0 ]; then
+            echo "a newer run is already going; it will carry the chain"
+          else
+            gh workflow run cycle.yml --repo "$GITHUB_REPOSITORY" --ref main
+          fi
