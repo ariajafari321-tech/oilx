@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Panel } from "./Shell.jsx";
 import { Spark } from "./Charts.jsx";
 import { ago, cents, cents1, isoSec, market, settles, signed } from "../lib.js";
+import { equilibrium, stepBeam, stepBob } from "../scale.js";
 
 /* ---------- a diverging bar: bearish left of centre, bullish right ---------- */
 function Diverge({ v, scale = 1, neutral }) {
@@ -104,7 +105,50 @@ export function OrderPanel({ S, className }) {
   );
 }
 
-/* ---------- how the maker is positioned, and how its paper fills have done ---------- */
+/* ---------- how the maker is positioned: a see-saw, one disc per quote ---------- */
+function Seesaw({ fall, rise }) {
+  const lean = (rise - fall) / Math.max(1, rise + fall);
+  const beam = useRef({ theta: 0, omega: 0 }), bob = useRef({ phi: 0, vel: 0 }), raf = useRef(0), last = useRef(0), px = useRef(null), pv = useRef(0);
+  const [, setFrame] = useState(0);
+  const W = 300, cx = W / 2, py = 30, R = 112, r = 8, H = py + 36 + Math.max(1, fall, rise) * 19 + 14;
+  const run = () => {
+    if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) { beam.current = { theta: equilibrium(lean), omega: 0 }; setFrame((n) => n + 1); return; }
+    if (raf.current) return;
+    last.current = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(1 / 30, Math.max(1 / 240, (now - last.current) / 1000)); last.current = now;
+      beam.current = stepBeam(beam.current, equilibrium(lean), dt);
+      const hx = R * Math.cos(beam.current.theta), v = px.current == null ? 0 : (hx - px.current) / dt;
+      bob.current = stepBob(bob.current, Math.max(-9000, Math.min(9000, (v - pv.current) / dt)) + beam.current.omega * 260, dt, 46);
+      px.current = hx; pv.current = v;
+      setFrame((n) => n + 1);
+      const busy = Math.abs(beam.current.omega) > 2e-3 || Math.abs(beam.current.theta - equilibrium(lean)) > 5e-4 || Math.abs(bob.current.vel) > 4e-3 || Math.abs(bob.current.phi) > 2e-3;
+      raf.current = busy ? requestAnimationFrame(tick) : 0;
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  useEffect(() => { run(); return () => { cancelAnimationFrame(raf.current); raf.current = 0; }; }, [lean]);
+  const th = beam.current.theta, c = Math.cos(th), sn = Math.sin(th), phi = bob.current.phi;
+  const stack = (side, n, fill) => {
+    const ex = cx + side * R * c, ey = py + side * R * sn;
+    return (
+      <g>
+        <line x1={ex} y1={ey} x2={ex + 22 * Math.sin(phi)} y2={ey + 22 * Math.cos(phi)} stroke="rgb(var(--faint))" strokeWidth="1.25" />
+        {Array.from({ length: n }, (_, i) => { const l = 22 + r + i * 19; return <circle key={i} cx={ex + l * Math.sin(phi)} cy={ey + l * Math.cos(phi)} r={r} fill={fill} stroke="rgb(var(--ground))" strokeWidth="1.5" />; })}
+      </g>);
+  };
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" style={{ maxWidth: W, cursor: "pointer" }} role="img"
+      aria-label={`${fall} quotes gain if oil falls, ${rise} gain if it rises`}
+      onPointerDown={(e) => { const b = e.currentTarget.getBoundingClientRect(); beam.current.omega += (e.clientX - b.left > b.width / 2 ? 1 : -1) * 1.5; run(); }}>
+      <line x1={cx} x2={cx} y1={py} y2={H - 6} stroke="rgb(var(--line))" strokeWidth="2" />
+      <line x1={cx - 30} x2={cx + 30} y1={H - 6} y2={H - 6} stroke="rgb(var(--line))" strokeWidth="2" strokeLinecap="round" />
+      {stack(-1, fall, "rgb(var(--down))")}{stack(1, rise, "rgb(var(--up))")}
+      <line x1={cx - R * c} y1={py - R * sn} x2={cx + R * c} y2={py + R * sn} stroke="rgb(var(--ink))" strokeWidth="3" strokeLinecap="round" />
+      <circle cx={cx} cy={py} r="5" fill="rgb(var(--ground))" stroke="rgb(var(--ink))" strokeWidth="2" />
+    </svg>
+  );
+}
 export function MakerBalance({ S, className }) {
   const mk = S.health?.maker || {}, sides = mk.sides, inv = mk.inventory || {};
   const qs = S.maker_quotes || [];
@@ -116,15 +160,11 @@ export function MakerBalance({ S, className }) {
       {mk.blackout ? <p className="note"><span className="font-medium text-ink">Standing aside.</span> The weekly inventory report is due ({mk.blackout} New York), so no quotes are resting. They come back a few minutes after the number.</p>
         : !sides || !total ? <p className="note">No quotes chosen this cycle.</p> : (
         <>
-          <div className="flex h-3 overflow-hidden rounded-full bg-sunk" role="img" aria-label={`${sides.bullish} quotes gain if oil rises, ${sides.bearish} if it falls, ${sides.neutral} are neutral`}>
-            <span className="bg-up" style={{ width: (sides.bullish / total) * 100 + "%" }} />
-            <span className="bg-faint/50" style={{ width: (sides.neutral / total) * 100 + "%" }} />
-            <span className="bg-down" style={{ width: (sides.bearish / total) * 100 + "%" }} />
-          </div>
-          <dl className="mt-3 grid grid-cols-3 gap-3 text-[13.5px]">
-            <div><dt className="text-muted">Gain if oil rises</dt><dd className="fig text-[22px] text-up">{sides.bullish}</dd></div>
-            <div><dt className="text-muted">Neutral</dt><dd className="fig text-[22px]">{sides.neutral}</dd></div>
+          <Seesaw fall={sides.bearish} rise={sides.bullish} />
+          <dl className="mt-2 grid max-w-[300px] grid-cols-3 gap-3 text-[13.5px]">
             <div><dt className="text-muted">Gain if oil falls</dt><dd className="fig text-[22px] text-down">{sides.bearish}</dd></div>
+            <div className="text-center"><dt className="text-muted">Neutral</dt><dd className="fig text-[22px]">{sides.neutral}</dd></div>
+            <div className="text-right"><dt className="text-muted">Gain if oil rises</dt><dd className="fig text-[22px] text-up">{sides.bullish}</dd></div>
           </dl>
         </>)}
       <dl className="mt-4 space-y-2 border-t border-line/60 pt-3 text-[14px]">
