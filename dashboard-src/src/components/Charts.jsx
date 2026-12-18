@@ -6,7 +6,7 @@ import { ago, cents, cents1, isoSec, market, money, settles, signed } from "../l
 // chart colours are the same roles as the rest of the page, read from the theme
 const C = { data: "rgb(var(--data))", up: "rgb(var(--up))", down: "rgb(var(--down))", line: "rgb(var(--line))",
   faint: "rgb(var(--faint))", muted: "rgb(var(--muted))", ink: "rgb(var(--ink))", ground: "rgb(var(--ground))", attn: "rgb(var(--attn))" };
-const AXIS = { fill: C.faint, fontSize: 12, fontFamily: '"Archivo Variable", system-ui, sans-serif' };
+const AXIS = { fill: C.faint, fontSize: 12, fontFamily: '"Geist Variable", system-ui, sans-serif' };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso) => { const [, m, d] = String(iso).split("-"); return MONTHS[+m - 1] + " " + +d; };
 const monthYear = (iso) => { const [y, m] = String(iso).split("-"); return MONTHS[+m - 1] + " " + y; };
@@ -22,29 +22,29 @@ function Tip({ active, payload, fmt, title }) {
   );
 }
 
-function Series({ data, color = C.data, id, fmt, title, height = 240, yWidth = 52, refY, refLabel, xFmt, baseline }) {
+export function Series({ data, color = C.data, id, fmt, title, height = 240, yWidth = 52, refY, refLabel, xFmt, baseline }) {
   return (
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }}>
           <defs>
             <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.16} />
+              <stop offset="0%" stopColor={color} stopOpacity={0.10} />
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke={C.line} strokeOpacity={0.55} vertical={false} />
+          <CartesianGrid stroke={C.line} strokeOpacity={0.9} vertical={false} />
           {/* the x labels sit clear of the plot and stop short of the price column, so the
               last date can never run into the lowest price */}
           <XAxis dataKey="t" tick={AXIS} tickLine={false} axisLine={false} minTickGap={56} tickFormatter={xFmt}
             tickMargin={10} height={34} padding={{ left: 4, right: 12 }} />
           <YAxis orientation="right" width={yWidth} tick={AXIS} tickLine={false} axisLine={false} domain={["auto", "auto"]} tickFormatter={fmt}
-            tickMargin={6} padding={{ top: 6, bottom: 6 }} />
+            tickMargin={6} />
           <Tooltip content={<Tip fmt={fmt} title={title} />} cursor={{ stroke: C.faint, strokeDasharray: "3 4" }} />
           {baseline != null && <ReferenceLine y={baseline} stroke={C.faint} strokeDasharray="2 4" />}
           {refY != null && <ReferenceLine y={refY} stroke={C.attn} strokeDasharray="3 4"
             label={{ value: refLabel, position: "insideTopLeft", fill: C.muted, fontSize: 12 }} ifOverflow="extendDomain" />}
-          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={1.75} fill={`url(#${id})`} dot={false}
+          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill={`url(#${id})`} dot={false}
             activeDot={{ r: 3.5, fill: color, stroke: C.ground, strokeWidth: 2 }} isAnimationActive={false} />
         </AreaChart>
       </ResponsiveContainer>
@@ -100,7 +100,7 @@ export function CrackPanel({ S, className }) {
         <span className="text-[13.5px] text-muted">a barrel, higher than {rank}% of the past year (range ${lo.toFixed(0)} to ${hi.toFixed(0)})</span>
       </Headline>
       <Series data={data} id="g-crack" height={170} yWidth={44} fmt={(v) => "$" + Number(v).toFixed(0)} title={(p) => day(p.t)} xFmt={day} />
-      <p className="note mt-3 max-w-[62ch]">What a refinery earns turning three barrels of crude into two of gasoline and one of diesel (the 3-2-1 crack spread). Fat margins pull more crude through the system.</p>
+      <p className="note mt-3">What a refinery earns turning three barrels of crude into two of gasoline and one of diesel.</p>
     </Panel>
   );
 }
@@ -126,7 +126,7 @@ export function EquityCurve({ S, className }) {
       </Headline>
       <Series data={data} id="g-eq" height={170} yWidth={58} baseline={first} fmt={(v) => "$" + Math.round(v).toLocaleString("en-US")}
         title={(p) => new Date(p.t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric" })} xFmt={stamp} />
-      <p className="note mt-3 max-w-[62ch]">Cash on the Kalshi practice exchange, recorded every cycle. The dashed line is where it started. It is play money: the fills prove the plumbing, and the paper record in Market making is the real test.</p>
+      <p className="note mt-3">Cash on the Kalshi practice exchange, recorded every cycle. The dashed line is where it started.</p>
     </Panel>
   );
 }
@@ -137,7 +137,6 @@ export function BacktestCurve({ S, className }) {
   const data = useMemo(() => (bt?.nav || []).map((p) => ({ t: p.time, value: p.value })), [bt]);
   if (!bt || data.length < 2) return <Panel className={className} title="The five signals, tested back to 2007"><Empty h={260}>The record appears after the first daily run of the backtest.</Empty></Panel>;
   const full = bt.summary.find((s) => s.period === "full") || bt.summary[0], h = bt.honesty || {};
-  const rest = bt.summary.filter((s) => s.period !== "full");
   return (
     <Panel className={className} title={"The five signals, tested back to " + String(bt.start).slice(0, 4)}
       aside={<span className="text-[13px] text-faint">data to {bt.asof}</span>}>
@@ -149,18 +148,13 @@ export function BacktestCurve({ S, className }) {
           <div key={l}><dt className="text-[13px] text-muted">{l}</dt><dd className="fig text-[24px] leading-tight">{v}</dd><dd className="text-[12.5px] text-faint">{s}</dd></div>))}
       </dl>
       <Series data={data} id="g-bt" height={250} yWidth={46} baseline={1} fmt={(v) => "$" + Number(v).toFixed(2)} title={(p) => monthYear(p.t)} xFmt={(t) => String(t).slice(0, 4)} />
-      <p className="note mt-3 max-w-[78ch]">
-        Growth of $1 after trading costs, with positions sized to 10% volatility and cut by the kill switch.
-        Returns are those of a fund that holds and rolls the futures, so the cost of rolling is in the number.
-        Simply holding crude over the same years earned a Sharpe of {Number(h.buy_hold_sharpe).toFixed(2)}; the mirror-image book, {Number(h.inverted_book_sharpe).toFixed(2)}.
-        {rest.length > 0 && <> By period: {rest.map((s, i) => <span key={s.period}>{i ? ", " : ""}{s.period} {s.sharpe.toFixed(2)}</span>)}.</>}
-      </p>
+      <p className="note mt-3">Growth of $1 after trading costs, sized to 10% volatility. Simply holding crude over the same years earned a Sharpe of {Number(h.buy_hold_sharpe).toFixed(2)}.</p>
     </Panel>
   );
 }
 
 /* ---------- the market's curve and the bot's quotes on it ---------- */
-function useWidth() {
+export function useWidth() {
   const ref = useRef(null);
   const [w, setW] = useState(0);
   useEffect(() => {
@@ -234,11 +228,7 @@ export function StripChart({ S, className }) {
             <div className="text-muted">flat-vol model {(hr.fair * 100).toFixed(1)}¢</div>
           </div>)}
       </div>
-      {ok && <p className="note mt-3 max-w-[78ch]">
-        Each strike is a contract paying $1 if WTI settles above it, so its price is the market's chance of that.
-        {hasFit ? <> The bot quotes around the smoothed curve drawn through those prices{sv.fit_sigma ? <>, which implies {Math.round(sv.fit_sigma * 100)}% volatility for this expiry against the {Math.round(sv.sigma * 100)}% index the old model borrowed</> : null}. A bid under the curve buys yes; one above it buys no.</>
-          : <> This strip has too few quoted strikes to smooth, so the flat-volatility model stands in.</>}
-      </p>}
+      {ok && <p className="note mt-3">Each strike pays $1 if WTI settles above it, so its price is the market's chance of that.</p>}
     </Panel>
   );
 }
@@ -328,10 +318,7 @@ export function PaperBook({ S, className }) {
             </ul></>)}
         </div>
       </div>
-      <p className="note mt-4 max-w-[86ch]">
-        $1,000 of pretend cash trading the bot's own quotes and signals against the real Kalshi book. A bid only counts as filled when the real market's ask has come down to it while the quote was still alive, and makers pay no fee.
-        Fills are checked once a cycle, so anything that happens and reverses inside a cycle is missed.
-      </p>
+      <p className="note mt-4">$1,000 of pretend cash. A bid counts as filled only when the real market's ask comes down to it.</p>
     </Panel>
   );
 }

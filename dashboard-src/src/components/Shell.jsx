@@ -1,13 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Circle, ExternalLink, Moon, Play, Power, RotateCcw, Sun, X, XCircle } from "lucide-react";
-import { QUIET_MIN, TONE, ago, deriveChecks, isoSec, money, post, signed, useTheme } from "../lib.js";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, Circle, ExternalLink, Play, Power, RotateCcw, X, XCircle } from "lucide-react";
+import { QUIET_MIN, TONE, deriveChecks, isoSec, post } from "../lib.js";
 
-/* ---------- an unboxed section: a rule, a heading, the thing ---------- */
+/* ---------- a section: a rule, a heading, the thing. Inside a Details row the row
+   already supplies the rule and the heading, so the panel renders bare. ---------- */
+export const Bare = createContext(false);
 export function Panel({ className = "", title, aside, children, label }) {
+  const bare = useContext(Bare);
+  if (bare) return (
+    <div className={"min-w-0 " + className}>
+      {aside && <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2">{aside}</div>}
+      {children}
+    </div>
+  );
   return (
     <section aria-label={label || title} className={"panel min-w-0 " + className}>
       {(title || aside) && (
-        <header className="mb-4 flex min-h-[30px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <header className="mb-5 flex min-h-[30px] flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {title && <h2 className="panel-title">{title}</h2>}
           {aside}
         </header>
@@ -29,7 +38,7 @@ export function Boot({ failed }) {
     <main className="grid min-h-screen place-items-center p-6">
       <div className="w-full max-w-md" role="status" aria-live="polite">
         <Wordmark />
-        <h1 className="mt-6 text-[30px] font-semibold leading-tight">{failed ? "Can't reach the bot yet" : "Reading the bot's last report"}</h1>
+        <h1 className="mt-6 text-[30px] font-semibold leading-tight tracking-[-0.03em]">{failed ? "Can't reach the bot yet" : "Reading the bot's last report"}</h1>
         <p className="note mt-3">
           {failed
             ? <>No reply so far. If you are on the laptop, start the dashboard with <span className="font-mono text-[13px] text-ink">scripts\10_dashboard.bat</span>. This page keeps retrying on its own.</>
@@ -40,51 +49,12 @@ export function Boot({ failed }) {
   );
 }
 
-function Wordmark() {
-  return (
-    <span className="inline-flex items-baseline gap-2">
-      <span className="text-[19px] font-bold" style={{ fontStretch: "76%", letterSpacing: "0.01em" }}>OILx</span>
-      <span className="hidden text-[14px] text-muted sm:inline">control room</span>
-    </span>
-  );
-}
-
-/* ---------- top bar ---------- */
-export function Header({ S, status, live }) {
-  const d = S.demo || {};
-  const sim = S.mode === "sim" && S.paper?.book;
-  const bal = sim ? S.paper.book.equity : d.balance ?? d.last_known_balance;
-  const tone = TONE[status.tone];
-  const h = S.health;
-  const [theme, toggle] = useTheme();
-  return (
-    <header className="sticky top-0 z-30 border-b border-line bg-ground/90 backdrop-blur">
-      <div className="mx-auto flex max-w-page items-center gap-x-5 gap-y-2 px-4 py-3 sm:px-6">
-        <Wordmark />
-        <div className="flex min-w-0 items-center gap-2.5" role="status" aria-label="Bot status">
-          <span className={"h-2 w-2 flex-none rounded-full " + tone.bg} aria-hidden="true" />
-          <span className={"text-[14px] font-medium " + tone.text}>{status.word}</span>
-          <span className="hidden truncate text-[13.5px] text-muted md:inline">
-            last cycle {h ? ago(isoSec(h.ts)) : "not yet"}, {live ? "on this computer" : S.mode === "sim" ? "live paper session" : "in the cloud"}
-          </span>
-        </div>
-        <div className="ml-auto flex items-center gap-4">
-          <div className="text-right leading-tight">
-            <div className="text-[12.5px] text-muted">{sim ? "Paper book equity" : "Practice balance" + (d.balance == null && bal != null ? ", last known" : "")}</div>
-            <div className="fig text-[20px]">{bal == null ? "–" : money(bal)}</div>
-          </div>
-          <button type="button" onClick={toggle} className="grid h-9 w-9 place-items-center rounded-md border border-line text-muted transition-colors hover:border-faint hover:text-ink"
-            aria-label={theme === "dark" ? "Switch to the light theme" : "Switch to the dark theme"} title={theme === "dark" ? "Light theme" : "Dark theme"}>
-            {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
-          </button>
-        </div>
-      </div>
-    </header>
-  );
+export function Wordmark() {
+  return <span className="text-[18px] font-semibold tracking-[-0.03em]">OILx</span>;
 }
 
 /* ---------- when the bot actually ran: one tick per cycle over two days ---------- */
-function Heartbeat({ S }) {
+export function Heartbeat({ S }) {
   // a paper session is minutes old: its ruler covers two hours, the bot's covers two days
   const sim = S.mode === "sim";
   const SPAN = (sim ? 2 : 48) * 3600, quiet = (sim ? 12 : QUIET_MIN) * 60;
@@ -119,98 +89,26 @@ function Heartbeat({ S }) {
   );
 }
 
-/* ---------- the opening band: what is happening, in a sentence ---------- */
+/* ---------- every check the bot runs on itself, in plain words ---------- */
 const CHECK_ICON = {
   good: <Check className="h-3.5 w-3.5" aria-hidden="true" />, warn: <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />,
   bad: <XCircle className="h-3.5 w-3.5" aria-hidden="true" />, idle: <Circle className="h-3.5 w-3.5" aria-hidden="true" />,
 };
 const toneOf = (s) => TONE[s === "good" ? "good" : s === "warn" ? "warn" : s === "bad" ? "bad" : "idle"];
-
-function Fact({ label, value, hint, tone }) {
-  return (
-    <div>
-      <dt className="text-[13px] text-muted">{label}</dt>
-      <dd className={"fig mt-0.5 text-[24px] leading-tight " + (tone || "")}>{value}</dd>
-      {hint && <dd className="text-[12.5px] text-faint">{hint}</dd>}
-    </div>
-  );
-}
-
-export function Now({ S, status }) {
+export function Checks({ S, className }) {
   const checks = deriveChecks(S);
-  const bad = checks.filter((c) => c.state === "warn" || c.state === "bad");
-  const [open, setOpen] = useState(false);
-  const d = S.demo || {};
-  const held = (d.positions || []).reduce((a, p) => a + Math.abs(p.position || 0), 0);
-  const carry = (S.curve || []).length ? S.curve[S.curve.length - 1].value : null;
-  const pnl = S.daily_pnl;
-  const wti = S.cl_live ?? S.cl_last;
-  const shown = open ? checks : bad;
-  const pb = S.paper?.book;
   return (
-    <section aria-label="Right now" className="rounded-xl border border-line bg-surface p-5 sm:p-7">
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div>
-          <h1 className="max-w-[26ch] text-[28px] font-semibold leading-[1.15] sm:text-[34px]">{status.line}</h1>
-          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
-            {bad.length
-              ? <span className="inline-flex items-center gap-1.5 font-medium text-attn"><AlertTriangle className="h-4 w-4" aria-hidden="true" />{bad.length} of {checks.length} checks {bad.length === 1 ? "needs" : "need"} a look</span>
-              : <span className="inline-flex items-center gap-1.5 font-medium text-up"><Check className="h-4 w-4" aria-hidden="true" />All {checks.length} checks healthy</span>}
-            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-muted underline decoration-line underline-offset-4 transition-colors hover:text-ink">
-              {open ? "Hide the detail" : "What each check saw"}
-            </button>
-          </div>
-          {shown.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {shown.map((c) => (
-                <li key={c.name} className="flex gap-2.5 text-[14px] leading-relaxed text-muted">
-                  <span className={"mt-[5px] flex-none " + toneOf(c.state).text}>{CHECK_ICON[c.state]}</span>
-                  <span><span className="font-medium text-ink">{c.name}.</span> {c.detail}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="flex flex-col justify-between gap-6">
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
-            {pb ? <Fact label="Paper book" value={signed(pb.pnl || 0)} hint={"of $" + Math.round(pb.start).toLocaleString() + ", real prices"} tone={pb.pnl > 0 ? "text-up" : pb.pnl < 0 ? "text-down" : ""} />
-              : <Fact label="Today" value={pnl == null ? "–" : signed(pnl)} hint="practice dollars" tone={pnl > 0 ? "text-up" : pnl < 0 ? "text-down" : ""} />}
-            {pb ? <Fact label="Paper contracts" value={String(pb.open_contracts || 0)} hint={(pb.resting || []).length + " bids resting"} />
-              : <Fact label="Contracts held" value={String(held)} hint={(S.resting || []).length + " quotes resting"} />}
-            <Fact label="WTI" value={wti ? "$" + wti.toFixed(2) : "–"} hint={S.cl_live ? "at the last cycle" : S.raw_asof ? "close of " + S.raw_asof : ""} />
-            <Fact label="Signal lean" value={S.score == null ? "–" : signed(S.score)} hint={S.score == null ? "" : Math.abs(S.score) < 0.1 ? "no real lean" : S.score > 0 ? "bullish" : "bearish"} />
-            <Fact label="Oil volatility" value={S.ovx_live || S.ovx ? Math.round(S.ovx_live || S.ovx) + "%" : "–"} hint="OVX, a year" />
-            <Fact label="Futures curve" value={carry == null ? "–" : Math.round(Math.abs(carry) * 100) + "%"} hint={carry == null ? "no reading yet" : carry >= 0 ? "backwardation a year" : "contango a year"} />
-          </dl>
-          <Heartbeat S={S} />
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/* ---------- the rooms ---------- */
-export function RoomNav({ rooms, room, setRoom }) {
-  const refs = useRef({});
-  const onKey = (e) => {
-    const i = rooms.findIndex((r) => r.id === room);
-    const j = e.key === "ArrowRight" ? (i + 1) % rooms.length : e.key === "ArrowLeft" ? (i - 1 + rooms.length) % rooms.length : -1;
-    if (j < 0) return;
-    e.preventDefault(); setRoom(rooms[j].id); refs.current[rooms[j].id]?.focus();
-  };
-  return (
-    <div role="tablist" aria-label="Sections" onKeyDown={onKey} className="flex flex-wrap gap-x-1">
-      {rooms.map((r) => {
-        const on = r.id === room;
-        return (
-          <button key={r.id} ref={(el) => (refs.current[r.id] = el)} type="button" role="tab" id={"tab-" + r.id} aria-selected={on} aria-controls={"room-" + r.id}
-            tabIndex={on ? 0 : -1} onClick={() => setRoom(r.id)}
-            className={"whitespace-nowrap border-b-2 px-3 pb-2.5 pt-2 text-[15px] font-medium transition-colors " + (on ? "border-data text-ink" : "border-transparent text-muted hover:text-ink")}>
-            {r.name}
-          </button>
-        );
-      })}
-    </div>
+    <Panel className={className} title="Health checks">
+      <ul className="grid gap-x-10 gap-y-3 md:grid-cols-2">
+        {checks.map((c) => (
+          <li key={c.name} className="flex gap-2.5 text-[14px] leading-relaxed text-muted">
+            <span className={"mt-[5px] flex-none " + toneOf(c.state).text}>{CHECK_ICON[c.state]}</span>
+            <span><span className="font-medium text-ink">{c.name}.</span> {c.detail}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 max-w-[560px]"><Heartbeat S={S} /></div>
+    </Panel>
   );
 }
 

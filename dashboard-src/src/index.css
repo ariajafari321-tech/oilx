@@ -1,72 +1,71 @@
-/* One family, two widths: Archivo at normal width for reading, narrowed for headings
-   and figures (the proportions of lettering stencilled on tanks and pipe). */
+/* Swiss in spirit: one grotesk, a strict left edge, large plain numerals, and colour that
+   only ever means up, down or "look at this". Layout idea: four numbers, then one of everything. */
 @font-face {
-  font-family: "Archivo Variable"; font-style: normal; font-display: swap;
-  font-weight: 100 900; font-stretch: 62% 125%;
-  src: url("../node_modules/@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2") format("woff2-variations");
+  font-family: "Geist Variable"; font-style: normal; font-display: swap; font-weight: 100 900;
+  src: url("../node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2") format("woff2-variations");
 }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
-  /* Night shift: deep petroleum, with ice blue as the bot's ink. Analogous cool hues do
-     the everyday work so the one warm colour (attn) only ever means "look at this". */
-  :root, :root[data-theme="dark"] {
-    color-scheme: dark;
-    --ground: 19 34 39;      /* #132227 petroleum */
-    --surface: 26 45 51;     /* #1a2d33 */
-    --sunk: 15 27 31;        /* #0f1b1f */
-    --line: 42 64 71;        /* #2a4047 */
-    --ink: 231 237 234;      /* #e7edea tank white */
-    --muted: 163 182 181;    /* #a3b6b5 */
-    --faint: 127 151 150;    /* #7f9796 */
-    --data: 143 211 232;     /* #8fd3e8 ice */
-    --attn: 240 170 96;      /* #f0aa60 flare */
-    --up: 124 203 164;       /* #7ccba4 */
-    --down: 238 143 128;     /* #ee8f80 */
-  }
-  /* Day shift: the same roles on painted-steel grey. */
-  :root[data-theme="light"] {
+  /* Day: cool paper and petrol ink. The light palette is the base; dark redefines every role. */
+  :root {
     color-scheme: light;
-    --ground: 237 241 239;   /* #edf1ef */
-    --surface: 248 250 249;  /* #f8faf9 */
-    --sunk: 226 232 229;     /* #e2e8e5 */
-    --line: 205 215 211;     /* #cdd7d3 */
-    --ink: 21 39 44;         /* #15272c */
-    --muted: 80 100 101;     /* #506465 */
-    --faint: 112 131 130;    /* #708382 */
-    --data: 24 104 130;      /* #186882 */
-    --attn: 160 92 14;       /* #a05c0e */
-    --up: 28 120 84;         /* #1c7854 */
-    --down: 178 68 56;       /* #b24438 */
+    --ground: 248 249 249;   /* #f8f9f9 */
+    --surface: 255 255 255;  /* #ffffff */
+    --sunk: 238 241 241;     /* #eef1f1 */
+    --line: 222 227 228;     /* #dee3e4 */
+    --ink: 14 25 29;         /* #0e191d */
+    --muted: 82 97 103;      /* #526167 */
+    --faint: 108 122 128;    /* #6c7a80 */
+    --data: 14 92 114;       /* #0e5c72 petrol: the bot's own marks, and anything you can press */
+    --attn: 154 90 0;        /* #9a5a00 needs a look; used for nothing else */
+    --up: 12 122 80;         /* #0c7a50 */
+    --down: 182 57 45;       /* #b6392d */
   }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme]) {
-      color-scheme: light;
-      --ground: 237 241 239; --surface: 248 250 249; --sunk: 226 232 229; --line: 205 215 211;
-      --ink: 21 39 44; --muted: 80 100 101; --faint: 112 131 130;
-      --data: 24 104 130; --attn: 160 92 14; --up: 28 120 84; --down: 178 68 56;
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground: 12 18 21; --surface: 19 27 31; --sunk: 8 13 15; --line: 34 45 50;
+      --ink: 232 237 238; --muted: 155 169 174; --faint: 116 131 137;
+      --data: 127 198 218; --attn: 230 166 80; --up: 95 203 152; --down: 240 135 122;
     }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: 12 18 21;      /* #0c1215 */
+    --surface: 19 27 31;     /* #131b1f */
+    --sunk: 8 13 15;         /* #080d0f */
+    --line: 34 45 50;        /* #222d32 */
+    --ink: 232 237 238;      /* #e8edee */
+    --muted: 155 169 174;    /* #9ba9ae */
+    --faint: 116 131 137;    /* #748389 */
+    --data: 127 198 218;     /* #7fc6da */
+    --attn: 230 166 80;      /* #e6a650 */
+    --up: 95 203 152;        /* #5fcb98 */
+    --down: 240 135 122;     /* #f0877a */
   }
   html { background: rgb(var(--ground)); }
   body { @apply bg-ground font-sans text-[15px] leading-normal text-ink antialiased; font-variant-numeric: tabular-nums; }
-  ::selection { background: rgb(var(--data) / 0.28); }
-  :focus-visible { outline: 2px solid rgb(var(--data)); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: rgb(var(--data) / 0.22); }
+  :focus-visible { outline: 2px solid rgb(var(--data)); outline-offset: 3px; border-radius: 4px; }
   * { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
-  h1, h2, h3 { font-stretch: 82%; }
+  h1, h2, h3 { text-wrap: balance; }
 }
 @layer components {
-  .fig { font-stretch: 80%; @apply font-semibold tracking-[-0.01em]; }   /* a headline figure */
-  .panel { @apply border-t border-line pt-4; }                          /* an unboxed section */
-  .panel-title { @apply text-[17px] font-semibold text-ink; }
+  .fig { @apply font-semibold tracking-[-0.02em]; }                      /* a figure inside a section */
+  .hero-fig { font-size: clamp(2rem, 3.9vw, 3.1rem); @apply font-semibold leading-none tracking-[-0.045em]; }
+  .panel { @apply border-t border-line pt-5; }                          /* an unboxed section */
+  .panel-title { @apply text-[17px] font-semibold tracking-[-0.01em] text-ink; }
   .note { @apply text-[13.5px] leading-relaxed text-muted; }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-md border border-line bg-surface px-3.5 py-2 text-[14px] font-medium text-ink transition-colors hover:border-faint disabled:cursor-default disabled:opacity-40; }
   .seg { @apply inline-flex rounded-md border border-line p-0.5; }
   .seg button { @apply rounded-[5px] px-2.5 py-1 text-[13px] font-medium text-muted transition-colors hover:text-ink; }
-  .seg button[aria-selected="true"] { @apply bg-surface text-ink; }
+  .seg button[aria-selected="true"] { @apply bg-sunk text-ink; }
   .th { @apply whitespace-nowrap border-b border-line pb-2 text-left text-[12.5px] font-medium text-faint; }
-  .td { @apply border-b border-line/60 py-2; }
+  .td { @apply border-b border-line/70 py-2.5; }
+  .link { @apply text-data underline decoration-data/30 underline-offset-4 transition-colors hover:decoration-data; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

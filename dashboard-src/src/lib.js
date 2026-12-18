@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 export const money = (v) =>
   v == null ? "–" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const signed = (v, d = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+export const signedMoney = (v) => (v >= 0 ? "+" : "−") + "$" + Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const cents = (p) => (p == null ? "–" : Math.round(p * 100) + "¢");
 export const cents1 = (p) => (p == null ? "–" : (p * 100).toFixed(1) + "¢");
 export const isoSec = (iso) => (iso ? Date.parse(iso) / 1000 : 0);
@@ -114,14 +115,14 @@ export function deriveStatus(S) {
     return { word: "Paper session", tone: "bull", line: "The simulated book is trading on live Kalshi prices: " + n + (n === 1 ? " bid" : " bids") + " resting, "
       + (b.open_contracts || 0) + " contracts held, " + (b.fills || 0) + (b.fills === 1 ? " fill" : " fills") + " so far." };
   }
-  if (S.killed) return { word: "Stopped", tone: "bear", line: "The kill switch is on. Nothing trades until you resume." };
+  if (S.killed) return { word: "Stopped", tone: "bear", alert: true, line: "The kill switch is on. Nothing trades until you resume." };
   if (!h) return { word: "Waiting", tone: "idle", line: "No cycle has reported in yet." };
-  if (h.schema_suspect) return { word: "Blind", tone: "bear", line: "Market data is arriving in a shape the parser can't read. Any “no signals” right now means nothing." };
-  if (h.ok === false) return { word: "Cut off", tone: "bear", line: "The last cycle couldn't reach the exchange. That is usually the network it ran on." };
-  if (age > QUIET_MIN) return { word: "Quiet", tone: "warn", line: "The last cycle reported " + ago(isoSec(h.ts)) + ". It should run every 20 minutes, so the scheduler is skipping." };
+  if (h.schema_suspect) return { word: "Blind", tone: "bear", alert: true, line: "Market data is arriving in a shape the parser can't read. Any “no signals” right now means nothing." };
+  if (h.ok === false) return { word: "Cut off", tone: "bear", alert: true, line: "The last cycle couldn't reach the exchange. That is usually the network it ran on." };
+  if (age > QUIET_MIN) return { word: "Behind schedule", tone: "warn", alert: true, line: "The bot last ran " + ago(isoSec(h.ts)) + ". It should run every 20 minutes." };
   if (h.maker?.blackout) return { word: "Standing aside", tone: S.autotrade ? "bull" : "idle", line: "The weekly inventory report is due, so the bot has pulled its quotes. It re-posts a few minutes after the number." };
   return {
-    word: S.autotrade ? "Hunting" : "Armed", tone: S.autotrade ? "bull" : "idle",
+    word: S.autotrade ? "Running" : "Paused", tone: S.autotrade ? "bull" : "idle",
     line: "The last cycle read " + nMk + " markets, " + (sig ? "found " + sig + (sig === 1 ? " signal" : " signals") : "found no mispricing")
       + " and wants " + staged + (staged === 1 ? " quote" : " quotes") + " resting." + (S.autotrade ? "" : " Auto-trade is off."),
   };
@@ -211,13 +212,37 @@ export function useTheme() {
   return [theme, toggle];
 }
 
-/* which room of the page is open; kept in the address so a link lands on it */
-export function useRoom(rooms) {
-  const read = () => { const h = location.hash.slice(1); return rooms.includes(h) ? h : rooms[0]; };
-  const [room, set] = useState(read);
+/* which of the two views is open; kept in the address so a link lands on it. Links to
+   the rooms of the earlier page still land somewhere sensible. */
+const OLD = { overview: ["today"], "market-making": ["details", "paper"], "long-term": ["details", "backtest"], stocks: ["details", "stocks"], log: ["details", "health"] };
+export function useView() {
+  const read = () => { const h = location.hash.slice(1); return h === "details" ? ["details"] : OLD[h] || ["today"]; };
+  const [view, set] = useState(read);
   useEffect(() => { const f = () => set(read()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
-  return [room, (r) => { try { history.replaceState(null, "", "#" + r); } catch (e) {} set(r); }];
+  const go = (v, row) => { try { history.replaceState(null, "", "#" + v); } catch (e) {} set(row ? [v, row] : [v]); scrollTo({ top: 0 }); };
+  return [view[0], view[1], go];
 }
+
+/* ---------- the four headline numbers ---------- */
+/** Change in the practice balance over the last seven days of its record. */
+export function weekChange(hist) {
+  const rows = (hist || []).map((r) => ({ t: Date.parse(r.ts), v: Number(r.balance) })).filter((r) => r.t && Number.isFinite(r.v)).sort((a, b) => a.t - b.t);
+  if (rows.length < 2) return null;
+  const last = rows[rows.length - 1], cut = last.t - 7 * 864e5;
+  let base = rows[0];
+  for (const r of rows) { if (r.t <= cut) base = r; else break; }
+  return last.v - base.v;
+}
+/** The freshest WTI price and how far it is from the daily close before it. */
+export function wtiNow(S) {
+  const ps = S.price_series || [], n = ps.length;
+  const close = n ? ps[n - 1].value : null;
+  if (S.cl_live != null) return { price: S.cl_live, pct: close ? (S.cl_live / close - 1) * 100 : null, vs: "since the last close" };
+  if (close == null) return { price: S.cl_last ?? null, pct: null, vs: "" };
+  const prev = n > 1 ? ps[n - 2].value : null;
+  return { price: close, pct: prev ? (close / prev - 1) * 100 : null, vs: "on the last trading day" };
+}
+export const leanWords = (sc) => (sc == null ? "" : Math.abs(sc) < 0.1 ? "No real lean" : (Math.abs(sc) < 0.35 ? "Leaning " : "Clearly ") + (sc > 0 ? "bullish" : "bearish"));
 
 export const pct = (v, d = 0) => (v == null ? "–" : (v * 100).toFixed(d) + "%");
 export const settles = (h) => (h == null ? "" : h < 48 ? Math.round(h) + "h" : Math.round(h / 24) + "d");

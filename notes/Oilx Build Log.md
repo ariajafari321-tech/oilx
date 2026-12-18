@@ -539,3 +539,24 @@ subscription, which also makes the project easy for anyone to run.
 4. Event study on release days with intraday data, to locate where the surprise edge
    actually lives.
 5. Vintage (as-printed) EIA data via ALFRED, if the series return there.
+
+## 2026-12-18: the control room becomes one screen
+
+Aria's verdict on the five-room page: still cluttered, hard to read. The count backed him up:
+a three-line headline, six numbers, a checks list and a timeline at the top, the balance and
+the resting bids each shown twice, a paragraph under nearly every chart.
+
+What changed (design: `docs/superpowers/specs/2026-12-18-control-room-one-screen-design.md`):
+
+- **Today** is four large numbers (practice account, paper book, WTI, signal), each with one
+  line of context, then what the bot holds, one price chart, and the signal scale.
+- **A warning line** appears only when something is wrong.
+- **Details** is an index: fifteen rows in four groups, each a name and one figure, opening in
+  place. Nothing from the old page was deleted.
+- **The signal scale** is a balance beam. Each signal hangs at its reading, sized by its weight,
+  so the tilt is the lean. It swings with a small physics model (`dashboard-src/src/scale.js`,
+  tested by `node --test src/scale.test.mjs`); dragging a weight shows the what-if lean.
+- New typeface (Geist), cooler paper-and-petrol palette, the `motion` library for opening rows.
+- Old links (`#market-making` and so on) still land on the matching Details row.
+
+Nothing in Python changed; the page reads the same `state.json`.

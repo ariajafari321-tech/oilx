@@ -20,10 +20,10 @@ export default {
         down: v("down"),         // losses, bearish
       },
       fontFamily: {
-        sans: ['"Archivo Variable"', "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
+        sans: ['"Geist Variable"', "system-ui", "-apple-system", '"Segoe UI"', "sans-serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Consolas", '"Liberation Mono"', "monospace"],
       },
-      maxWidth: { page: "1240px" },
+      maxWidth: { page: "1120px" },
     },
   },
   plugins: [],

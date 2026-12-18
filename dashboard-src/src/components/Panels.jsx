@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Panel } from "./Shell.jsx";
 import { Spark } from "./Charts.jsx";
-import { SIG_HINT, SIG_NAME, ago, cents, cents1, isoSec, market, settles, signed } from "../lib.js";
+import { ago, cents, cents1, isoSec, market, settles, signed } from "../lib.js";
 
 /* ---------- a diverging bar: bearish left of centre, bullish right ---------- */
 function Diverge({ v, scale = 1, neutral }) {
@@ -14,63 +14,6 @@ function Diverge({ v, scale = 1, neutral }) {
   );
 }
 const tone = (v, eps = 0.02) => (v > eps ? "text-up" : v < -eps ? "text-down" : "text-muted");
-
-/* ---------- what the five signals say ---------- */
-export function SignalCenter({ S, className }) {
-  const s = S.signals;
-  if (!s) return <Panel className={className} title="What the signals say about crude">
-    <p className="note">{S.signal_error ? "The signals couldn't be computed: " + S.signal_error : "Signals appear after the first data refresh."}</p></Panel>;
-  const sc = S.score ?? 0, tp = S.target_pos ?? 0, w = S.weights || {}, c = S.contrib || {};
-  const lean = Math.abs(sc) < 0.1 ? "No real lean" : (Math.abs(sc) < 0.35 ? "Leaning " : "Clearly ") + (sc > 0 ? "bullish" : "bearish");
-  const killed = S.kill_state != null && S.kill_state < 1;
-  const maxPull = Math.max(0.05, ...Object.values(c).map(Math.abs));
-  return (
-    <Panel className={className} title="What the signals say about crude"
-      aside={S.signal_asof && <span className="text-[13px] text-faint">data to {S.signal_asof}</span>}>
-      <div role="img" aria-label={`Combined signal ${signed(sc)} on a scale from minus one, fully bearish, to plus one, fully bullish`}>
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-[22px] font-semibold" style={{ fontStretch: "82%" }}>{lean}</span>
-          <span className={"fig text-[30px] leading-none " + tone(sc, 0.1)}>{signed(sc)}</span>
-        </div>
-        <div className="relative mt-3 h-2.5 rounded-full bg-sunk">
-          <span className="absolute left-1/2 top-[-4px] h-[calc(100%+8px)] w-px bg-faint" />
-          <span className={"absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ground " + (sc > 0.1 ? "bg-up" : sc < -0.1 ? "bg-down" : "bg-ink")}
-            style={{ left: 50 + Math.max(-1, Math.min(1, sc)) * 50 + "%" }} />
-        </div>
-        <div className="mt-1.5 flex justify-between text-[12.5px] text-faint"><span>bearish −1</span><span>+1 bullish</span></div>
-      </div>
-      <p className="note mt-3">
-        {killed ? (S.kill_state === 0 ? "The drawdown switch has the book flat for now." : "Coming back from a drawdown stop at reduced size.")
-          : Math.abs(tp) < 0.02 ? "Too weak to be worth a position."
-          : <>Sized as <span className="font-medium text-ink">{tp > 0 ? "long" : "short"} {Math.abs(tp).toFixed(2)}×</span> the account, at {Math.round((S.inst_vol || 0) * 100)}% volatility.</>}
-      </p>
-
-      <table className="mt-5 w-full border-collapse text-[14px]">
-        <caption className="sr-only">Each signal's reading, the weight it carries and what it adds to the combined view</caption>
-        <thead><tr>
-          <th scope="col" className="th">Signal</th>
-          <th scope="col" className="th pl-3 !text-right">Reading</th>
-          <th scope="col" className="th hidden pl-4 !text-right sm:table-cell">Weight</th>
-          <th scope="col" className="th w-[30%] pl-4">Pull on the view</th>
-        </tr></thead>
-        <tbody>
-          {Object.entries(s).map(([k, v]) => (
-            <tr key={k} title={SIG_HINT[k]}>
-              <td className="td pr-3">
-                <div className="text-ink">{SIG_NAME[k] || k}</div>
-                <div className="hidden text-[12.5px] text-faint xl:block">{SIG_HINT[k]}</div>
-              </td>
-              <td className={"td whitespace-nowrap pl-3 text-right font-medium " + tone(v)}>{signed(v)}</td>
-              <td className="td hidden pl-4 text-right text-muted sm:table-cell">{w[k] != null ? Math.round(w[k] * 100) + "%" : "–"}</td>
-              <td className="td pl-4"><Diverge v={c[k] ?? v} scale={c[k] != null ? maxPull : 1} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="note mt-3">Weights are reset once a year from how each signal did over the previous five, the same rule the backtest uses.</p>
-    </Panel>
-  );
-}
 
 /* ---------- quotes, fills, order book ---------- */
 const Tag = ({ children, strong }) => (
@@ -192,9 +135,7 @@ export function MakerBalance({ S, className }) {
           </div>))}
         {life && <div className="flex items-baseline justify-between gap-3"><dt className="text-muted">Each quote expires after</dt><dd className="font-medium">{life} minutes</dd></div>}
       </dl>
-      <p className="note mt-3">{v2
-        ? "The bot bids on both sides and will not hold more than ten contracts one way per commodity. What it already owns shades its next prices toward getting flat."
-        : "These quotes are from the earlier maker, which bid on the yes side first. The balanced maker takes over at the next cycle."}</p>
+      <p className="note mt-3">{v2 ? "It will not hold more than ten contracts one way per commodity." : "These quotes are from the earlier maker. The balanced maker takes over at the next cycle."}</p>
     </Panel>
   );
 }
@@ -227,10 +168,7 @@ export function Scoreboard({ S, className }) {
             </tr>); })}
         </tbody>
       </table>
-      <p className="note mt-3 max-w-[78ch]">
-        Fills on one settlement day rise and fall together, so the number of separate days is the honest sample size, and a few dozen are needed before an average means much.
-        {k.brier_market != null && <> Forecast error so far: the model {k.brier_model.toFixed(3)}, the market's own price {k.brier_market.toFixed(3)} (lower is better).</>}
-      </p>
+      <p className="note mt-3">Separate days is the honest sample size.{k.brier_market != null && <> Forecast error so far: the model {k.brier_model.toFixed(3)}, the market {k.brier_market.toFixed(3)} (lower is better).</>}</p>
     </Panel>
   );
 }
@@ -256,7 +194,7 @@ export function StripVols({ S, className }) {
             </tr>))}
         </tbody>
       </table>
-      <p className="note mt-3">Read from each strip's own prices. The 30-day index (OVX) says {Math.round(ovx)}%; the first maker used that one number for every expiry.</p>
+      <p className="note mt-3">Read from each strip's own prices. The 30-day index (OVX) says {Math.round(ovx)}%.</p>
     </Panel>
   );
 }
@@ -295,11 +233,7 @@ export function Bench({ S, className }) {
             </tr>))}
         </tbody>
       </table>
-      <p className="note mt-3 max-w-[78ch]">
-        Columns are the two halves of the record ({String(b.start).slice(0, 4)} to {String(b.split).slice(0, 4)}, then to now) and the whole of it.
-        The rule, fixed before looking: a strategy trades only if it made money in both halves and the combined book is no worse with it.
-        Carry and value are famous across baskets of commodities; timing one market with them lost money here, so they stay on the bench. The table is regraded as new data arrives.
-      </p>
+      <p className="note mt-3">A strategy trades only if it made money in both halves of the record ({String(b.start).slice(0, 4)} to {String(b.split).slice(0, 4)}, then to now) and the book is no worse with it.</p>
     </Panel>
   );
 }
@@ -355,7 +289,7 @@ export function Headlines({ S, className }) {
             </li>))}
         </ul>
       ) : <p className="note">No headline matched in the last scan ({n.n_headlines || 0} read).</p>}
-      <p className="note mt-4">Scored by a fixed keyword list. It only nudges the stock ranking and never touches a Kalshi order.</p>
+      <p className="note mt-4">Scored by a fixed keyword list. It only nudges the stock ranking.</p>
     </Panel>
   );
 }

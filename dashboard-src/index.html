@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="light dark" />
     <title>OILx Control Room</title>
+    <meta name="claude:search" content="The control room for OILx, an oil trading bot that runs on a practice exchange. It shows four large numbers (practice balance, paper book, WTI crude price, signal), what the bot holds, a price chart and a balance scale you can drag to see how each signal moves the lean. A Details page lists market making, the long-term backtest, oil stocks and the bot's log. A trading dashboard." />
     <script>
       // apply a remembered theme before first paint; otherwise the system setting decides
       try { var t = localStorage.getItem("oilx-theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}
