@@ -564,9 +564,9 @@ Nothing in Python changed; the page reads the same `state.json`.
 ## 2026-12-30: the Lab
 
 Aria liked the scale and asked for more things to push around, with more risk taken. Today
-stays four numbers; a third view, **Lab**, holds the playing. Three pieces, each tied to
+stays four numbers; a third view, **Lab**, holds the playing. Four pieces, each tied to
 something the bot really does, each with its maths in a small tested module
-(`cd dashboard-src && npm test`, 33 checks):
+(`cd dashboard-src && npm test`, 38 checks):
 
 - **Make the market** (`mm.js`). A 45-second round: a price wanders, you drag a bid and an ask.
   Traders hit the nearer quote more often and you earn the gap; a quote the price runs through
@@ -578,6 +578,9 @@ something the bot really does, each with its maths in a small tested module
 - **Price it yourself** (`pricing.js`). The whole strike ladder from two inputs. Drag where the
   price is headed and how far it could move; the curve springs to the new shape and every
   strike where it leaves the market's bid and ask is marked as a trade.
+- **Size the trade** (`sizing.js`). The risk rules from `oilx/risk.py` as a dial on a spring:
+  signal x (10% target / volatility), capped at 1.5x, and flat once the book is 15% below its
+  peak. Presets for today, a calm market, March 2020 and a 15% loss.
 - **Every settled trade** (`jar.js`). Each settled paper trade is a disc whose area is the
   money. They heap under gravity, can be picked up and thrown, shaken, or sorted into a
   losses heap and a wins heap either side of a divider.
