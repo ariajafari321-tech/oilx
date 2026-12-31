@@ -57,3 +57,11 @@ and The bot. Each row shows its name and one summary figure and opens in place.
   small integrator, kept in a pure module with a test.
 - The signal tile shows the number (+0.08) large with the words ("No real lean") under it.
 - With reduced motion set, nothing animates; the scale is drawn at rest and still drags.
+
+## Addendum, 2026-12-30: the Lab
+Aria asked for more interactive pieces in the spirit of the scale, with more risk taken.
+A third view (`#lab`) was added so Today stays four numbers. It holds a market-making game,
+a pricing curve with two draggable inputs, and a tray of settled trades as physical discs.
+Each has a pure, tested module. The one filled container on the site (`.stage`) marks
+something playable.
+

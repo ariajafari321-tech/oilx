@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/emit.mjs"
+    "build": "vite build && node scripts/emit.mjs",
+    "test": "node --test src/*.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

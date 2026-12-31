@@ -6,9 +6,10 @@ import { Alert, Crude, Holding, Numbers, TopBar } from "./components/Today.jsx";
 import { Scale } from "./components/Scale.jsx";
 import { Details } from "./components/Details.jsx";
 import { Board } from "./components/Board.jsx";
+import { Lab } from "./components/Lab.jsx";
 
-// Two views. Today answers "is it running, how is the money, what is oil doing" in four
-// numbers; Details keeps everything else, folded away.
+// Three views. Today answers "is it running, how is the money, what is oil doing" in four
+// numbers; the Lab is for playing with how the bot thinks; Details keeps everything else, folded away.
 export default function App() {
   const { state: S, live, failed, lastGood, reload } = useBotState();
   const [view, row, go] = useView();
@@ -32,7 +33,9 @@ export default function App() {
             <Crude S={S} />
             <Scale S={S} />
             <Board S={S} />
+            <p className="-mt-6 text-[15px] text-muted sm:-mt-8">There is more to push around in the <a href="#lab" onClick={(e) => { e.preventDefault(); go("lab"); }} className="link">Lab</a>.</p>
           </div>)}
+        {view === "lab" && <Lab S={S} />}
         {view === "details" && <Details S={S} live={live} reload={reload} row={row} />}
         <footer className="mt-20 flex flex-wrap justify-between gap-2 border-t border-line pt-5 text-[13px] text-faint">
           <span>{live ? "Live from this computer" : S.mode === "sim" ? "Paper session on the live Kalshi book" : "Published by the cloud bot"}, updated {ago(S.ts)}.</span>

@@ -560,3 +560,27 @@ What changed (design: `docs/superpowers/specs/2026-12-18-control-room-one-screen
 - Old links (`#market-making` and so on) still land on the matching Details row.
 
 Nothing in Python changed; the page reads the same `state.json`.
+
+## 2026-12-30: the Lab
+
+Aria liked the scale and asked for more things to push around, with more risk taken. Today
+stays four numbers; a third view, **Lab**, holds the playing. Three pieces, each tied to
+something the bot really does, each with its maths in a small tested module
+(`cd dashboard-src && npm test`, 33 checks):
+
+- **Make the market** (`mm.js`). A 45-second round: a price wanders, you drag a bid and an ask.
+  Traders hit the nearer quote more often and you earn the gap; a quote the price runs through
+  fills at the old price. Profit is split into "edge when filled" and "price moves while
+  holding", and the two always add up. A bot mode plays the same game on a requote timer:
+  across 400 seeded rounds it averages +51c requoting every half second, +21c at 2 seconds,
+  -35c at 5 and -91c at 10. That is the real maker's problem in miniature: its quotes sit
+  for up to 25 minutes and have lost 14c a contract.
+- **Price it yourself** (`pricing.js`). The whole strike ladder from two inputs. Drag where the
+  price is headed and how far it could move; the curve springs to the new shape and every
+  strike where it leaves the market's bid and ask is marked as a trade.
+- **Every settled trade** (`jar.js`). Each settled paper trade is a disc whose area is the
+  money. They heap under gravity, can be picked up and thrown, shaken, or sorted into a
+  losses heap and a wins heap either side of a divider.
+
+Also fixed: two screen-reader tables were stretching the page on phones.
+

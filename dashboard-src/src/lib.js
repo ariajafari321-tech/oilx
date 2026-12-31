@@ -216,7 +216,7 @@ export function useTheme() {
    the rooms of the earlier page still land somewhere sensible. */
 const OLD = { overview: ["today"], "market-making": ["details", "paper"], "long-term": ["details", "backtest"], stocks: ["details", "stocks"], log: ["details", "health"] };
 export function useView() {
-  const read = () => { const h = location.hash.slice(1); return h === "details" ? ["details"] : OLD[h] || ["today"]; };
+  const read = () => { const h = location.hash.slice(1); return h === "details" || h === "lab" ? [h] : OLD[h] || ["today"]; };
   const [view, set] = useState(read);
   useEffect(() => { const f = () => set(read()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   const go = (v, row) => { try { history.replaceState(null, "", "#" + v); } catch (e) {} set(row ? [v, row] : [v]); scrollTo({ top: 0 }); };

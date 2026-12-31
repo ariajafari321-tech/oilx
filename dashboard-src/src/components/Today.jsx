@@ -21,7 +21,7 @@ export function TopBar({ S, status, live, view, go }) {
   return (
     <header className="mx-auto flex max-w-page flex-wrap items-center gap-x-7 gap-y-2 px-5 pb-2 pt-6 sm:px-8">
       <Wordmark />
-      <nav aria-label="Views" className="flex items-center gap-4">{tab("today", "Today")}{tab("details", "Details")}</nav>
+      <nav aria-label="Views" className="flex items-center gap-4">{tab("today", "Today")}{tab("lab", "Lab")}{tab("details", "Details")}</nav>
       <div className="ml-auto flex items-center gap-4">
         <p className="flex items-center gap-2 text-[14px]" role="status">
           <span className={"h-2 w-2 flex-none rounded-full " + tone.bg} aria-hidden="true" />

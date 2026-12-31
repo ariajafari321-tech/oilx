@@ -181,11 +181,11 @@ export function Board({ S, className }) {
             <span className="font-medium text-ink">{rangeLabel(bs[hover])}</span><span className="ml-2 text-muted">{Math.round(bs[hover].p * 100)}%, {want[hover]} of {L.N} balls</span>
           </div>)}
       </div>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>The market's odds for each range of the WTI settlement price</caption>
         <thead><tr><th scope="col">Range</th><th scope="col">Chance</th></tr></thead>
         <tbody>{bs.map((b, i) => <tr key={i}><td>{rangeLabel(b)}</td><td>{Math.round(b.p * 100)}%</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </Panel>
   );
 }
