@@ -66,3 +66,11 @@ trades as physical discs.
 Each has a pure, tested module. The one filled container on the site (`.stage`) marks
 something playable.
 
+
+## Addendum, 2026-12-31: two real games
+Aria found the first market-making game "almost for show" and asked for a proper one in the
+style of the interview games on Tradermath. "Make the market" is now that card game: hidden
+cards, a sum to quote, turns as maker and as taker against three traders who know different
+amounts, settlement, and a P&L sum to do yourself. "Call the odds" is a forecasting game on
+real WTI history graded by Brier score. The earlier real-time game stays as "Keep the quotes
+fresh", now scored against a rival bot on the same market.

@@ -587,3 +587,36 @@ something the bot really does, each with its maths in a small tested module
 
 Also fixed: two screen-reader tables were stretching the page on phones.
 
+
+## 2026-12-31: the Lab gets two real games
+
+Aria said the market-making game was "almost for show" and asked for a proper one, like the
+interview games on Tradermath. The Lab now has six pieces: two games to play, four things to
+break. 60 JS checks (`cd dashboard-src && npm test`), 105 Python.
+
+- **Make the market** is now the interview card game (`cards.js`). Four cards worth 2 to 14
+  (J 11, Q 12, K 13, A 14), one face up; the hand settles at their sum. Four hands of three
+  turns, a card turning after each. On alternate turns you quote a bid and an ask (at most
+  8 wide with three cards hidden, 6 with two, 4 with one) and three traders may buy, sell or
+  pass; on the others one of them quotes and you buy, sell or pass for up to 5. You start on
+  500 and are asked to add up your own P&L when each hand settles.
+  The three traders differ in what they know: one has seen about three quarters of the hidden
+  cards' surprise, one about a third, one is guessing and sometimes trades on a whim. Their
+  estimates are honest given what they know, so taking an informed trader's price has no edge
+  and quoting tight to one gets you picked off. Across 5,000 simulated games: 1-point markets
+  average -44, wide markets that trust everyone average -3, and a careful player (wide, moves
+  the market when the informed trader hits it, only takes the guesser's prices) averages +10
+  and wins 69% of games. The end screen shows what each trader knew and what you made from
+  each, next to what the careful player made on the same cards. The hard table shuffles who
+  is who, hides it until the end, and gives 20 seconds a decision.
+- **Call the odds** (`odds.js`). Eight real 30-day stretches of WTI with the dates hidden.
+  You say the chance it closes above a line five trading days later and are graded by Brier
+  score, the way the bot is. A plain volatility model scores 0.228 on the full record against
+  0.250 for a coin, which is the bar to beat.
+- **Keep the quotes fresh** (`mm.js`) is the old real-time game, rebuilt: a rival bot that
+  requotes every two seconds trades the same market and is the score to beat; three levels
+  (calm, normal, a news day with two scheduled reports); an inventory meter; stars; replay of
+  the same market. On a normal market the bot averages +49c requoting every half second, +25c
+  at 2 seconds, -30c at 5 and -91c at 10 (400 seeded rounds each).
+
+Not checked by hand: touch dragging on a real phone, and how hard the games feel to a person.
