@@ -232,6 +232,7 @@ export function MakeMarket({ className }) {
   } else {
     const [lo, hi] = bounds(S.cards), h = hidden(S.cards), w = maxSpread(S.cards), maker = S.who === "you" ? null : S.game.seats[S.who];
     const open = S.quiz && S.quiz.state === "ask";
+    const avg = pos === 0 ? 0 : (S.trades.reduce((a, t) => a + t.side * t.units * t.px, 0)) / pos;   // the price that leaves you flat at zero P&L
     body = (
       <div className="px-4 pb-6 pt-7 sm:px-8">
         {S.hard && (S.phase === "make" || S.phase === "take") && (<>
@@ -248,6 +249,7 @@ export function MakeMarket({ className }) {
             {showing(S.cards)} showing + {h} hidden × {restAvg(S.cards).toFixed(1)} each = about <span className="fig">{fair(S.cards).toFixed(1)}</span>. The hidden cards can move it about {Math.round(unsure(S.cards))} either way.
           </p>)}
         <div className="mt-5"><Line S={S} drag={S.phase === "make"} onQuote={setQuote} /></div>
+        {S.phase !== "settled" && <p className="mt-1 text-center text-[13.5px] text-muted">{pos === 0 ? (S.trades.length ? "You are flat on this hand." : "No position yet.") : <>You are {pos > 0 ? "long" : "short"} <span className="fig text-ink">{Math.abs(pos)}</span> at an average of <span className="fig text-ink">{avg.toFixed(1)}</span>.</>}</p>}
 
         <div className="mt-4 min-h-[128px] text-center" aria-live="polite">
           {(S.phase === "make" || S.phase === "answers") && (<>
